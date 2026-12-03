@@ -18605,3 +18605,15 @@ items:
       owed'. The same day a loop's coordinator did that for three items. An outcome for unfinished
       work, which next routes back to the implementer with the attempt's notes, would keep the item
       moving; a bound on consecutive unfinished attempts would keep it honest.
+
+  - id: slice-227
+    title: itos push --ready asks once per head and lands on green CI when its review deadline passes (#305)
+    phase: 2
+    owner: null
+    status: todo
+    depends_on: []
+    kind: slice
+    why: >
+      A repository can afford a fixed wait for review. Restarting --ready currently restarts one
+      wait or asks again. Let the repository opt into a deadline measured from the request for this
+      head, while still judging reviews, threads and CI.
