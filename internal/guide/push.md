@@ -17,6 +17,11 @@ Read before you push.
   pushes in a separate step, and it never forces. If the rebase stops,
   resolve it, check that `git rebase --continue` succeeded, then `itos push`
   again.
+- Under trunk, a branch without an upstream or tracking a differently named
+  branch is refused before fetching or rebasing. Use `itos push --ref <branch>`
+  to push that local branch to the remote branch of the same name. Main is
+  never inferred: `itos push --ref main` pushes local main, not the checked-out
+  topic. PR/item and registry routing keeps its configured destinations.
 - An item's branch that main has moved past (a conflict GitHub cannot rebase,
   or a branch missing what main gained) is brought up with `itos push
   --onto-main`, under `push.mode: pr`: the one rewrite, of that branch alone.

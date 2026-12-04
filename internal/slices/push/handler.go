@@ -209,10 +209,14 @@ func (h Handler) Handle(ctx context.Context, q Query, o Out) (Answer, error) {
 		}
 		onMain = true
 	} else if !set {
-		if a, done := r.trunkDefault(ctx, branch); done {
-			return a, nil
-		}
-		ref = "refs/heads/" + r.branch
+		return r.report(policy, "no-upstream",
+			fmt.Sprintf("itos push: %s has no upstream; nothing was fetched or pushed.", branch),
+			fmt.Sprintf("Run itos push --ref %s to push that local branch to %s/%s.", branch, remote, branch)), nil
+	}
+	if set && r.branch != branch {
+		return r.report(policy, "upstream-mismatch",
+			fmt.Sprintf("itos push: local branch %s tracks %s, whose branch name differs; nothing was fetched or pushed.", branch, r.upstream()),
+			fmt.Sprintf("Run itos push --ref %s to push that local branch to %s/%s.", branch, remote, branch)), nil
 	}
 	onto, exists, failure, failed := r.fetch(ctx, remote, ref)
 	if failed {

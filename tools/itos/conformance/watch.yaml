@@ -297,14 +297,15 @@ cases:
       - rule: config-watch-timeout
         area: config
   # itos push waits for the run of the commit it pushed; the commits are on
-  # the remote whatever the run says.
+  # the remote whatever the run says. Each implicit push has a matching
+  # upstream; an untracked branch is refused before any watch starts.
   - name: push waits for the run of the commit it pushed
     argv: [push, --json]
     git:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
         label: head
-      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git
+      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git && git config branch.main.remote origin && git config branch.main.merge refs/heads/main
     exit: 0
     files_after:
       .git/origin.git/refs/heads/main: "{{sha.head}}\n"
@@ -329,7 +330,7 @@ cases:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
         label: head
-      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git
+      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git && git config branch.main.remote origin && git config branch.main.merge refs/heads/main
     github:
       runs:
         - head_sha: "*"
@@ -363,7 +364,7 @@ cases:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
         label: head
-      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git
+      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git && git config branch.main.remote origin && git config branch.main.merge refs/heads/main
     exit: 0
     files_after:
       .git/origin.git/refs/heads/main: "{{sha.head}}\n"
@@ -379,7 +380,7 @@ cases:
     git:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
-      - run: git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/main && git remote add origin .git/origin.git && git push -q origin main
+      - run: git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/main && git remote add origin .git/origin.git && git push -q -u origin main
     exit: 0
     json:
       schema: 1
@@ -393,7 +394,7 @@ cases:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
         label: head
-      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git
+      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git && git config branch.main.remote origin && git config branch.main.merge refs/heads/main
     github: null
     env: { GH_TOKEN: "" }
     hide: [gh]

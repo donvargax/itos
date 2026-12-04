@@ -25,9 +25,8 @@ var Command = declare.Command{
        itos push thread <id> --reply <text> [--resolve]
 
 The routine that ends a piece of work, after its commits: fetches the branch's
-upstream (branch.<name>.remote and branch.<name>.merge, else origin's default
-branch, the one its HEAD names, or the branch's own name on an origin with no
-branch at all), rebases the branch onto it with
+upstream (branch.<name>.remote and branch.<name>.merge), whose branch name must
+match the local branch's, rebases the branch onto it with
 --no-autostash, so git's pull.rebase and rebase.autostash settings change
 nothing, checks that no rebase is in progress and no conflict is left, then
 pushes HEAD to the
@@ -53,16 +52,15 @@ tag goes with HEAD, whatever push.followTags says: tags go with --tag alone.
 Nothing to push is success. -q is git's --quiet and leaves out the success
 lines.
 
-A branch with no upstream (a new branch of a linked worktree, say) goes to
-origin's default branch, the one origin's HEAD names (git ls-remote --symref,
-asked before anything is fetched), fetched and rebased onto as an upstream is;
-the report says that the branch has no upstream and that itos push --ref
-<branch> pushes it to its own name. An origin with branches whose HEAD names
-none it has is refused, exit 3, nothing fetched or pushed; one with no branch
-at all has no default to name, so the push makes the branch's own name. A
-remote branch of the local name changes nothing, and itos push never writes an
-upstream: each push asks the remote again, so it works where git's config
-cannot be written. Where itos is set up (a config is there), it refuses before anything
+Under trunk, a branch with no upstream (a new branch of a linked worktree,
+say) is refused, exit 1, before fetching, rebasing or pushing. A differently
+named upstream is refused too, naming both branches. Run itos push --ref
+<branch> to push that local branch to the remote's branch of the same name;
+itos never infers main as the destination. To push main, check out local main
+with a matching upstream, or explicitly run itos push --ref main, which pushes
+local main, not HEAD, even from another branch. No upstream is written.
+The PR/item and registry routing below still chooses its stated destinations.
+Where itos is set up (a config is there), it refuses before anything
 is fetched, exit 3, when git would run none of its checks: the git config
 declares no pre-push hook of itos's (run itos hook install once in the
 clone), or, on a git that runs no hook its config declares (older than
@@ -327,7 +325,8 @@ branch the remote has commits of that the clone's lacks is refused by git or
 the pre-push hook, which runs as for any push, judging the commits each tag
 and branch adds.
 
-Exit: 0 pushed, or nothing to push; 1 refused before the pull, the rebase
+Exit: 0 pushed, or nothing to push; 1 no upstream under trunk, a differently
+named upstream, refused before the pull, the rebase
 stopped, the remote or the pre-push hook refused the push (a lease the remote
 moved from included), --onto-main outside push.mode pr or from main, a tag or a branch
 named that the clone does not have, a tag the remote has as another object,
@@ -339,7 +338,7 @@ where they have nothing to do or a thread that is none of the repository's; 2 an
 or --ref among them), or a core.hooksPath set by git -c; 3 no git repository, itos's pre-push hook that would not run, no
 upstream and no remote origin, a remote that is no repository or that git
 cannot find, a CI run not to be looked at, a remote whose HEAD
-names no branch it has (for a branch with no upstream, or under push.mode pr),
+names no branch it has under push.mode pr,
 or, under push.mode pr, no GitHub repository to name or a pull request not
 opened, or a gh that failed for push threads or push thread; 75 a remote that cannot be
 reached (a connection refused or timed out, a host that does not resolve), a
@@ -360,6 +359,7 @@ read from git's message; git's own exit code is never itos's.
         once the push is done, auto_merge whether this push turned on
         auto-merge, merged whether --ready found GitHub merged it), outcome one of pushed,
         nothing-to-push, uncommitted, rebase-in-progress, detached, no-remote,
+        no-upstream, upstream-mismatch,
         no-such-ref, tag-exists, fetch-failed (reading the remote's tags or
         HEAD too), no-default-branch, rebase-stopped, rebase-failed,
         push-failed, and under push.mode pr work-on-main, not-item-branch,
