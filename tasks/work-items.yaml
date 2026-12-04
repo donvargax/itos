@@ -18619,3 +18619,16 @@ items:
     depends_on: []
     kind: bug
     tags: [push]
+
+  - id: bug-170
+    title: Land HEAD on an explicitly named trunk destination (#311)
+    phase: 1
+    owner: donvargax
+    status: todo
+    depends_on: []
+    kind: bug
+    why: >
+      A linked worktree must be able to land its own commits on a named remote branch while local
+      main is checked out elsewhere. Keep plain pushes with a missing or differently named upstream
+      refused and give the caller a working explicit command.
+    tags: [push]
