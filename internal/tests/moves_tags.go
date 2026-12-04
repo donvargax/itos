@@ -40,12 +40,15 @@ func withoutMoveTags(text string, o Options, ignored []string) string {
 			return
 		}
 		var kept []string
-		first := int(s.Tags[0].Location.Line) - 1
+		first := -1
 		for _, tag := range s.Tags {
 			line := int(tag.Location.Line) - 1
 			dropped[line] = true
 			// ID and WIP tags still decide identity and liveness even if listed.
 			if tag.Name == o.WipTag || idTag.MatchString(tag.Name) || !slices.Contains(ignored, tag.Name) {
+				if first < 0 {
+					first = line
+				}
 				kept = append(kept, tag.Name)
 			}
 		}

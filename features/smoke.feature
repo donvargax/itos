@@ -147,7 +147,7 @@ Feature: itos tests smoke run, the smoke set run through the kind's runner
 
   # Diff review of slice 228: the runner selects tags even on scenarios
   # without IDs. Completeness is about those scenarios, not the ID listing.
-  @ID-SMOKE-13 @slice-228 @bug-167 @wip
+  @ID-SMOKE-13 @slice-228 @bug-167
   Scenario: A smoke-tagged WIP scenario without an ID is refused
     Given the feature file "a.feature" has an ID-less scenario tagged "@wip @smoke"
     And the kind's smoke config is "{ tag: '@smoke', every_file: true }"
@@ -158,7 +158,7 @@ Feature: itos tests smoke run, the smoke set run through the kind's runner
     And its output says "@wip"
     And its output says "@smoke"
 
-  @ID-SMOKE-14 @slice-228 @bug-167 @wip
+  @ID-SMOKE-14 @slice-228 @bug-167
   Scenario: A live scenario without an ID still needs smoke coverage
     Given the feature file "a.feature" has an ID-less scenario tagged ""
     And the kind's smoke config is "{ tag: '@smoke', every_file: true }"
@@ -168,7 +168,7 @@ Feature: itos tests smoke run, the smoke set run through the kind's runner
     And its output says "a.feature"
     And its output says "@smoke"
 
-  @ID-SMOKE-15 @slice-228 @bug-167 @wip
+  @ID-SMOKE-15 @slice-228 @bug-167 @guard
   Scenario: A live smoke-tagged scenario without an ID covers its file but adds no ID
     Given the feature file "a.feature" has an ID-less scenario tagged "@smoke"
     And the kind's smoke config is "{ tag: '@smoke', every_file: true }"
@@ -180,7 +180,7 @@ Feature: itos tests smoke run, the smoke set run through the kind's runner
     Then itos exits with code 0
     And the smoke IDs are empty
 
-  @ID-SMOKE-16 @slice-228 @bug-167 @wip
+  @ID-SMOKE-16 @slice-228 @bug-167
   Scenario: The tag smoke check counts IDs from the features override
     Given a smoke copy in "copy" with the tagged scenario "@ID-COPY-01"
     And the kind's smoke config is "{ tag: '@smoke', every_file: true }"
@@ -189,7 +189,7 @@ Feature: itos tests smoke run, the smoke set run through the kind's runner
     Then itos exits with code 0
     And the smoke check reports 1 IDs
 
-  @ID-SMOKE-17 @slice-228 @bug-167 @wip
+  @ID-SMOKE-17 @slice-228 @bug-167
   Scenario: The tag smoke check does not read malformed files outside the features override
     Given a smoke copy in "copy" with the tagged scenario "@ID-COPY-01"
     And the file "features/a.feature" contains malformed Gherkin

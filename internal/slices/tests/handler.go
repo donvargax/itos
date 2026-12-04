@@ -143,12 +143,12 @@ func (h Handler) moves(ctx context.Context, q Query) (Answer, error) {
 }
 
 // smokeSet is the config and the kind's smoke set in the working tree.
-func (h Handler) smokeSet(ctx context.Context, name string) (*config.Loaded, config.Kind, []namedtests.SmokeFile, error) {
+func (h Handler) smokeSet(ctx context.Context, name string, root *string) (*config.Loaded, config.Kind, []namedtests.SmokeFile, error) {
 	cfg, err := h.ports.Config(ctx)
 	if err != nil {
 		return nil, config.Kind{}, nil, err
 	}
-	smoke, err := namedtests.LoadSmoke(cfg, name)
+	smoke, err := namedtests.LoadSmokeUnder(cfg, name, root)
 	if err != nil {
 		return nil, config.Kind{}, nil, err
 	}
@@ -160,7 +160,7 @@ func (h Handler) smokeSet(ctx context.Context, name string) (*config.Loaded, con
 // (smoke-rule.ts's smokeCheck): the smoke rule over the working tree, or
 // over a copy of a Gherkin kind's files in <dir>.
 func (h Handler) smokeCheck(ctx context.Context, q Query) (Answer, error) {
-	cfg, k, smoke, err := h.smokeSet(ctx, q.Kind)
+	cfg, k, smoke, err := h.smokeSet(ctx, q.Kind, q.Features)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -177,7 +177,7 @@ func (h Handler) smokeCheck(ctx context.Context, q Query) (Answer, error) {
 // smokeIDs is `tests smoke ids <kind>`: the smoke set's IDs without the tag
 // prefix.
 func (h Handler) smokeIDs(ctx context.Context, q Query) (Answer, error) {
-	_, k, smoke, err := h.smokeSet(ctx, q.Kind)
+	_, k, smoke, err := h.smokeSet(ctx, q.Kind, nil)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -190,7 +190,7 @@ func (h Handler) smokeIDs(ctx context.Context, q Query) (Answer, error) {
 // is the runner's, 1 when the runner did not exit by itself, as spawnSync's
 // `status ?? 1`. An empty smoke set runs nothing.
 func (h Handler) smokeRun(ctx context.Context, q Query) (Answer, error) {
-	cfg, k, smoke, err := h.smokeSet(ctx, q.Kind)
+	cfg, k, smoke, err := h.smokeSet(ctx, q.Kind, nil)
 	if err != nil {
 		return Answer{}, err
 	}

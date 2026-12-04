@@ -11,7 +11,8 @@ import (
 	"github.com/donvargax/itos/v8/internal/value"
 )
 
-// SmokeScenario is one test of a smoke set, with why it is there.
+// SmokeScenario is one test of a smoke set, with why it is there. In a tag
+// set an ID-less scenario has an empty ID but still takes part in the check.
 type SmokeScenario struct {
 	ID  string
 	Why string
@@ -136,8 +137,14 @@ func smokeOf(text, where string) ([]SmokeFile, error) {
 
 // LoadSmoke is the kind's smoke set in the working tree.
 func LoadSmoke(cfg *config.Loaded, name string) ([]SmokeFile, error) {
+	return LoadSmokeUnder(cfg, name, nil)
+}
+
+// LoadSmokeUnder loads a tag smoke set from root when given, instead of the
+// kind's root. A file-form set still comes from its configured file.
+func LoadSmokeUnder(cfg *config.Loaded, name string, root *string) ([]SmokeFile, error) {
 	if k, err := KindOf(cfg, name); err == nil && k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
-		return loadTagSmoke(cfg, name, cfg.Source.Tree(context.Background()), nil)
+		return loadTagSmoke(cfg, name, cfg.Source.Tree(context.Background()), root)
 	}
 	path, err := SmokeFileOf(cfg, name)
 	if err != nil {
@@ -182,9 +189,10 @@ func LoadSmokeAt(cfg *config.Loaded, name, at string) ([]SmokeFile, error) {
 // SmokeIDs are the smoke set's IDs, without the tag prefix.
 func SmokeIDs(k config.Kind, smoke []SmokeFile) []string {
 	ids := []string{}
+	tagged := k.Smoke.Tag != nil && *k.Smoke.Tag != ""
 	for _, e := range smoke {
 		for _, s := range e.Scenarios {
-			if !s.Wip {
+			if !s.Wip && (!tagged || s.ID != "") {
 				ids = append(ids, BareID(k, s.ID))
 			}
 		}
@@ -270,20 +278,15 @@ func entryProblems(k config.Kind, entry SmokeFile, live map[string]bool) []out.P
 // SmokeIssues is what breaks the smoke rule, with its rule id: a file with a
 // live test and no smoke test (unless the kind's smoke.every_file is false),
 // a smoke ID that is not a live test of its file, a missing reason. root,
-// when not nil, stands in for a Gherkin kind's own (ListTestsUnder); the
-// listing warns on ws.
+// when not nil, stands in for a Gherkin kind's own for a file-form set
+// (ListTestsUnder); a tag set is already read from its root by LoadSmokeUnder.
+// The listing warns on ws.
 func SmokeIssues(cfg *config.Loaded, name string, smoke []SmokeFile, root *string, ws *Warnings) ([]out.Problem, error) {
 	k, err := KindOf(cfg, name)
 	if err != nil {
 		return nil, err
 	}
 	if k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
-		if root != nil {
-			smoke, err = loadTagSmoke(cfg, name, cfg.Source.Tree(context.Background()), root)
-			if err != nil {
-				return nil, err
-			}
-		}
 		return tagSmokeIssues(k, smoke), nil
 	}
 	files, live, err := liveScenarios(cfg, name, root, ws)

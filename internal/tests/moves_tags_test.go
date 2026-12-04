@@ -20,6 +20,7 @@ func TestIgnoredMoveTags(t *testing.T) {
 	before := read(beforeText, ignored)
 	for _, c := range []struct{ name, text, problem string }{
 		{"standalone", strings.Replace(beforeText, "  @ID", "  @smoke\n  @ID", 1), ""},
+		{"column-one ignored line", strings.Replace(beforeText, "  @ID", "@smoke\n  @ID", 1), ""},
 		{"same line", strings.Replace(beforeText, "@ID-A-01", "@ID-A-01 @smoke", 1), ""},
 		{"different token", strings.Replace(beforeText, "@ID-A-01", "@ID-A-01 @smoke-extra", 1), "changes the live scenario"},
 		{"steps", strings.Replace(beforeText, "it runs", "it runs with @smoke", 1), "changes the live scenario"},

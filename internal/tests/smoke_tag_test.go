@@ -22,7 +22,9 @@ func TestTagSmokeFile(t *testing.T) {
 			[]SmokeScenario{{ID: "@ID-A-01", Wip: true}}},
 		{"standalone WIP", "Feature: A\n  @wip\n  @smoke\n  @ID-A-01\n  Scenario: One\n    When it runs\n", false,
 			[]SmokeScenario{{ID: "@ID-A-01", Wip: true}}},
-		{"no ID", "Feature: A\n  @smoke\n  Scenario: Unnamed\n    When it runs\n", false, nil},
+		{"no ID", "Feature: A\n  @smoke\n  Scenario: Unnamed\n    When it runs\n", true, []SmokeScenario{{}}},
+		{"no ID and WIP", "Feature: A\n  @wip @smoke\n  Scenario: Unnamed\n    When it runs\n", false, []SmokeScenario{{Wip: true}}},
+		{"no ID and no smoke", "Feature: A\n  Scenario: Unnamed\n    When it runs\n", true, nil},
 		{"empty", "", false, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -50,7 +52,7 @@ tests:
 	text := "Feature: A\n  @ID-A-01 @smoke\n  Scenario: One\n    When it runs\n"
 	cfg.Trees = porttest.Trees{Common: ".git", Files: map[string]map[string]string{
 		"abc":   {"features/a.feature": text, "other/b.feature": strings.ReplaceAll(text, "ID-A-01", "ID-B-01")},
-		"index": {"features/c.feature": strings.ReplaceAll(text, "ID-A-01", "ID-C-01")},
+		"index": {"features/c.feature": strings.ReplaceAll(text, "ID-A-01", "ID-C-01"), "other/d.feature": strings.ReplaceAll(text, "ID-A-01", "ID-D-01")},
 	}}
 	cfg.Source, _ = cfg.Trees.At(context.Background(), "index")
 	k, _ := KindOf(cfg, "scenario")
@@ -64,6 +66,10 @@ tests:
 	files, err := loadTagSmoke(cfg, "scenario", "abc", &root)
 	if err != nil || !reflect.DeepEqual(SmokeIDs(k, files), []string{"ID-B-01"}) {
 		t.Fatalf("root override: %+v, %v", files, err)
+	}
+	files, err = LoadSmokeUnder(cfg, "scenario", &root)
+	if err != nil || !reflect.DeepEqual(SmokeIDs(k, files), []string{"ID-D-01"}) {
+		t.Fatalf("source's root override: %+v, %v", files, err)
 	}
 	if _, err := loadTagSmoke(cfg, "missing", "abc", nil); err == nil {
 		t.Fatal("missing kind was accepted")
@@ -89,6 +95,15 @@ tests:
 	}
 	if ids := SmokeIDs(k, files); len(ids) != 0 {
 		t.Fatalf("WIP smoke IDs: %v", ids)
+	}
+	unnamed := []SmokeFile{{Scenarios: []SmokeScenario{{}}}}
+	if ids := SmokeIDs(k, unnamed); len(ids) != 0 {
+		t.Fatalf("ID-less tag selection adds IDs: %v", ids)
+	}
+	fileKind := k
+	fileKind.Smoke.Tag = nil
+	if ids := SmokeIDs(fileKind, unnamed); !reflect.DeepEqual(ids, []string{""}) {
+		t.Fatalf("file-form IDs changed: %#v", ids)
 	}
 	k.Smoke.EveryFile = false
 	if issues := tagSmokeIssues(k, files); len(issues) != 1 {

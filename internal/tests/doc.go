@@ -101,7 +101,10 @@
 // tag lines, and the kind's wip_tag. It needs no reasons or limit per file;
 // every_file still requires a live selection in each file with live scenarios.
 // LoadSmokeAt reads the tags at the requested tree, so CI keeps its data-at
-// selection. SmokeIDs leaves tagged WIP scenarios out; SmokeIssues reports them.
+// selection. LoadSmokeUnder selects the root for smoke check's --features;
+// its report and count use that one set. SmokeIssues checks every Gherkin
+// scenario, including ID-less ones; SmokeIDs leaves tagged WIP and ID-less
+// scenarios out of the ID listing.
 //
 // # Range checks and the moves rule
 //

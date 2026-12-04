@@ -61,15 +61,15 @@ func tagSmokeFile(text, path, tag string, o Options) (SmokeFile, error) {
 		return file, err
 	}
 	walkScenarios(doc.Feature, func(inherited []*messages.Tag, _ []*messages.Step, s *messages.Scenario) {
-		id := scenarioID(idTag, s)
-		if id == "" {
-			return
-		}
 		tags := slices.Concat(inherited, s.Tags)
 		wip := slices.ContainsFunc(tags, func(t *messages.Tag) bool { return t.Name == o.WipTag })
 		file.Live = file.Live || !wip
 		if slices.ContainsFunc(tags, func(t *messages.Tag) bool { return t.Name == tag }) {
-			file.Scenarios = append(file.Scenarios, SmokeScenario{ID: o.TagPrefix + id, Wip: wip})
+			id := scenarioID(idTag, s)
+			if id != "" {
+				id = o.TagPrefix + id
+			}
+			file.Scenarios = append(file.Scenarios, SmokeScenario{ID: id, Wip: wip})
 		}
 	})
 	return file, nil
@@ -85,9 +85,13 @@ func tagSmokeIssues(k config.Kind, files []SmokeFile) []out.Problem {
 				live = true
 				continue
 			}
+			name := s.ID
+			if name == "" {
+				name = "a scenario without an ID"
+			}
 			found = append(found, out.Problem{
 				Rule:    "smoke-not-live",
-				Message: fmt.Sprintf("%s in %s has smoke tag %s and WIP tag %s", s.ID, file.File, tag, k.WipTag),
+				Message: fmt.Sprintf("%s in %s has smoke tag %s and WIP tag %s", name, file.File, tag, k.WipTag),
 				Fix:     "remove " + tag + " from the WIP scenario",
 			})
 		}

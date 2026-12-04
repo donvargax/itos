@@ -249,7 +249,7 @@ Feature: Live scenarios only move, by a rule itos ships
 
   # An ignored line at column one must not change the surviving ID line's
   # two-space indentation, in either direction (slice 228 diff review).
-  @ID-MOVES-27 @slice-228 @bug-167 @wip
+  @ID-MOVES-27 @slice-228 @bug-167
   Scenario: Adding an ignored standalone tag with different indentation passes the moves rule
     Given the moves rule's ignored_tags is "@smoke"
     And the scenario "@ID-A-01" is staged with the column-one tag "@smoke"
@@ -263,7 +263,7 @@ Feature: Live scenarios only move, by a rule itos ships
       """
     Then itos exits with code 0
 
-  @ID-MOVES-28 @slice-228 @bug-167 @wip
+  @ID-MOVES-28 @slice-228 @bug-167
   Scenario: Removing an ignored standalone tag with different indentation passes the moves rule
     Given the moves rule's ignored_tags is "@smoke"
     And the scenario "@ID-A-01" is committed with the column-one tag "@smoke"
