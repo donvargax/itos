@@ -22,8 +22,10 @@ Read before you push.
   and pushes HEAD there. With no upstream it refuses before fetching or
   rebasing, printing `itos push --to <branch>` for the current branch's name.
   Use `--to <branch>` to rebase and land HEAD on an explicitly named remote
-  branch through the same hooks and CI watch, without moving any other local
-  branch or setting an upstream. Main is never inferred. After a stopped
+  branch through the same hooks and CI watch, publishing only HEAD and preserving
+  main when checked out in another worktree, without setting an upstream.
+  Ordinary rebase settings, including `rebase.updateRefs`, still apply to
+  unchecked-out branches. Main is never inferred. After a stopped
   rebase, finish it and repeat the same `--to` command. `itos push --ref main`
   still pushes local main, not the checked-out topic. `--to` is for trunk
   alone; PR/item and registry routing keeps its configured destinations.

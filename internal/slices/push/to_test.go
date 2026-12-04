@@ -12,18 +12,22 @@ import (
 )
 
 func TestParseTo(t *testing.T) {
-	for _, args := range [][]string{{"--to", "main", "--no-wait"}, {"--no-wait", "--to=main"}} {
-		c, err := Parse(args, false, false, "sub")
-		want := CLI{Query: Query{To: "main", NoWait: true, Origin: "sub"}}
-		if err != nil || !reflect.DeepEqual(c, want) {
-			t.Errorf("Parse(%v) = %+v, %v", args, c, err)
+	for _, target := range []string{"main", "+topic"} {
+		for _, args := range [][]string{{"--to", target, "--no-wait"}, {"--no-wait", "--to=" + target}} {
+			c, err := Parse(args, false, false, "sub")
+			want := CLI{Query: Query{To: target, NoWait: true, Origin: "sub"}}
+			if err != nil || !reflect.DeepEqual(c, want) {
+				t.Errorf("Parse(%v) = %+v, %v", args, c, err)
+			}
 		}
 	}
 	for args, says := range map[string]string{
 		"--to":                  "needs a branch's name",
 		"--to=":                 "needs a branch's name",
 		"--to --no-wait":        "needs a branch's name",
-		"--to +main":            "never forces",
+		"--to +HEAD:main":       "not a refspec",
+		"--ref +main":           "never forces",
+		"--tag +v1":             "never forces",
 		"--to HEAD:main":        "not a refspec",
 		"--to main --to other":  "given twice",
 		"--to main --tag v1":    "takes no --ready, --onto-main, --tag or --ref",
@@ -94,6 +98,19 @@ func TestPushToRecoveryKeepsQuotedDestination(t *testing.T) {
 		!strings.Contains(stderr, "the rebase onto origin/release(v2) stopped") ||
 		!strings.Contains(stderr, "then itos push --to 'release(v2)' again") {
 		t.Errorf("exit %d, %v\n%s%s", code, err, stdout, stderr)
+	}
+}
+
+func TestPushToPlusDestinationUsesNonForcingRefspec(t *testing.T) {
+	f := onNewBranch(t)
+	f.Remote["origin"].Refs["refs/heads/+topic"] = up
+	code, stdout, stderr, err := call(t, f, "--to", "+topic", "--no-wait")
+	head := f.head(t)
+	parents, _ := f.Parents(t.Context(), head)
+	if code != 0 || err != nil || stderr != "" ||
+		!reflect.DeepEqual(parents, []string{up}) || f.Remote["origin"].Refs["refs/heads/+topic"] != head || f.origin() != up ||
+		!reflect.DeepEqual(f.pushed, [][]string{{head + ":refs/heads/+topic"}}) || len(f.leases) != 1 || f.leases[0] != nil {
+		t.Errorf("exit %d, %v; parents %v; pushed %v; leases %v\n%s%s", code, err, parents, f.pushed, f.leases, stdout, stderr)
 	}
 }
 

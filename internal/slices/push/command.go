@@ -61,8 +61,11 @@ names the current branch as an explicit destination; main is never inferred.
 itos push --to <branch> instead fetches that branch from the ordinary push
 remote (the current branch's upstream's remote, else origin), rebases the current
 branch onto it and pushes HEAD there through the same hooks and CI watch.
-It creates a destination the remote lacks, never moves another local branch
-and writes no upstream. After a stopped rebase, finish it and run the same
+It creates a destination the remote lacks and writes no upstream. Only HEAD
+is published; main is unchanged when checked out in another worktree. Ordinary
+rebase settings still apply, including rebase.updateRefs for unchecked-out
+local branches. The destination is a literal branch name, including a leading
+plus, not a refspec or a force request. After a stopped rebase, finish it and run the same
 --to command again. --to takes no --ready, --onto-main, --tag or --ref, and is
 refused under push.mode pr before fetching or pushing (exit 1, to-under-pr).
 --ref <branch> still pushes that local branch without rebasing, not HEAD:

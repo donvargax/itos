@@ -491,7 +491,7 @@ Feature: itos push, the pull-rebase-push routine as one command
 
   # A leading plus is legal in a branch name. --to names the destination
   # literally; the pushed refspec must not interpret it as a force marker.
-  @ID-PUSH-31 @bug-170 @issue-311 @wip
+  @ID-PUSH-31 @bug-170 @issue-311
   Scenario: No-upstream recovery publishes HEAD to a literal plus-prefixed destination
     Given the remote has the branch "untouched" at its HEAD
     And the clone has the annotated tag "before-main" on its HEAD

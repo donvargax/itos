@@ -154,13 +154,14 @@ func readPullArg(args []string) (Query, error) {
 }
 
 // pushName refuses what --tag, --ref or --to is given when it is no name: nothing,
-// an option, a forcing refspec or a refspec at all.
+// an option, a forcing refspec or a refspec at all. --to's destination is a
+// literal branch name: its leading plus follows refs/heads/ in the refspec.
 func pushName(flag, name string) error {
 	what := map[string]string{"--tag": "a tag's name", "--ref": "a branch's name", "--to": "a branch's name"}[flag]
 	switch {
 	case name == "" || strings.HasPrefix(name, "-"):
 		return out.Usage("push %s needs %s", flag, what)
-	case strings.HasPrefix(name, "+"):
+	case flag != "--to" && strings.HasPrefix(name, "+"):
 		return out.Usage("push never forces: %s is a forcing refspec; push %s takes %s", name, flag, what)
 	case strings.Contains(name, ":"):
 		return out.Usage("push %s takes %s, not a refspec (%s): it pushes to the remote's of the same name", flag, what, name)

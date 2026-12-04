@@ -32,8 +32,10 @@
 // Under trunk a differently named configured upstream is followed, with a
 // warning naming source and destination (bug 170). --to chooses a destination
 // for HEAD on the ordinary remote, bypassing the upstream's branch selection,
-// not the fetch, rebase, hooks or watch. It never moves another local branch
-// or sets an upstream. It is refused under pr before fetching (to-under-pr),
+// not the fetch, rebase, hooks or watch. Only HEAD is published, main is unchanged
+// when checked out in another worktree and no upstream is set. Ordinary rebase
+// settings, including rebase.updateRefs for unchecked-out branches, still apply.
+// It is refused under pr before fetching (to-under-pr),
 // and Parse refuses it beside --ready, --onto-main, --tag or --ref. Recovery
 // after a stopped explicit push keeps the shell-quoted --to destination (again).
 // Nothing is written to git's config. fetch runs git
