@@ -381,3 +381,27 @@ Feature: itos push, the pull-rebase-push routine as one command
     Then itos exits with code 0
     And the remote has the branch "worktree-agent-1" with "feat: add the widget"
     And the remote's branch does not have "feat: add the widget"
+
+  # The printed command must survive real shell parsing, not just argv
+  # splitting. An unset merge value and a main upstream exercise both refusals.
+  @ID-PUSH-27 @bug-169 @issue-303 @wip
+  Scenario Outline: A refusal prints a runnable recovery command for a branch needing shell quotes
+    Given the clone has the annotated tag "before-main" on its HEAD
+    And the clone is on the new branch "release(v2)"
+    And the clone's git config says "branch.release(v2).remote" is "origin"
+    And the clone's git config says "branch.release(v2).merge" is "<merge>"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    When the shell runs the printed push recovery command
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/release(v2)" equals the clone's ref "refs/tags/before-topic^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the clone's ref "refs/heads/release(v2)" equals its ref "refs/tags/before-topic^{}"
+
+    Examples:
+      | merge           |
+      |                 |
+      | refs/heads/main |
