@@ -214,7 +214,7 @@ func TestPushRoutineEdges(t *testing.T) {
 		t.Errorf("no remote: exit %d\n%s", code, stderr)
 	}
 	sh(`git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/main && git remote add origin .git/origin.git`)
-	if code, stdout, stderr := run("push", "--no-wait"); code != ExitPolicy || stdout != "" || !strings.Contains(stderr, "itos push --ref main") ||
+	if code, stdout, stderr := run("push", "--no-wait"); code != ExitPolicy || stdout != "" || !strings.Contains(stderr, "itos push --to main") ||
 		originRef(t, "refs/heads/main") != "" {
 		t.Errorf("no upstream, an origin: exit %d\n%s%s", code, stdout, stderr)
 	}

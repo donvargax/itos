@@ -28,9 +28,10 @@ func Parse(args []string, json, quiet bool, origin string) (CLI, error) {
 	return CLI{Query: q, JSON: json, Quiet: quiet}, nil
 }
 
-// readPushArgs refuses every argument but --no-wait, --ready, --onto-main,
-// --tag <tag> and --ref <branch> (each as --tag=<tag> too, and as often as
-// wanted), which it gives, --ready and --onto-main with no --tag or --ref
+// readPushArgs reads --no-wait, --ready, --onto-main, --to <branch>,
+// --tag <tag> and --ref <branch> (each as --tag=<tag> too). --to names one
+// destination and takes none of --ready, --onto-main, --tag or --ref;
+// --ready and --onto-main take no --tag or --ref
 // (slices 179 and 193): a plain itos push pushes HEAD to the branch's upstream
 // and takes nothing else, and an argument that would force the push says why
 // it is refused, --onto-main's lease being itos's own. A name is a tag's or a
@@ -56,7 +57,7 @@ func readPushArgs(args []string) (Query, error) {
 			continue
 		}
 		flag, name, inline := strings.Cut(arg, "=")
-		if flag != "--tag" && flag != "--ref" {
+		if flag != "--tag" && flag != "--ref" && flag != "--to" {
 			rest = append(rest, arg)
 			continue
 		}
@@ -67,11 +68,19 @@ func readPushArgs(args []string) (Query, error) {
 		if err := pushName(flag, name); err != nil {
 			return a, err
 		}
-		if flag == "--tag" {
+		if flag == "--to" {
+			if a.To != "" {
+				return a, out.Usage("push --to names one destination, and it is given twice")
+			}
+			a.To = name
+		} else if flag == "--tag" {
 			a.Tags = append(a.Tags, name)
 		} else {
 			a.Refs = append(a.Refs, name)
 		}
+	}
+	if a.To != "" && (a.Ready || a.OntoMain || len(a.Tags)+len(a.Refs) > 0) {
+		return a, out.Usage("push --to pushes HEAD to a trunk destination; it takes no --ready, --onto-main, --tag or --ref")
 	}
 	if a.OntoMain && len(a.Tags)+len(a.Refs) > 0 {
 		return a, out.Usage("push --onto-main rebases an item's branch onto main; it takes no --tag or --ref")
@@ -144,10 +153,10 @@ func readPullArg(args []string) (Query, error) {
 	return q, nil
 }
 
-// pushName refuses what --tag or --ref is given when it is no name: nothing,
+// pushName refuses what --tag, --ref or --to is given when it is no name: nothing,
 // an option, a forcing refspec or a refspec at all.
 func pushName(flag, name string) error {
-	what := map[string]string{"--tag": "a tag's name", "--ref": "a branch's name"}[flag]
+	what := map[string]string{"--tag": "a tag's name", "--ref": "a branch's name", "--to": "a branch's name"}[flag]
 	switch {
 	case name == "" || strings.HasPrefix(name, "-"):
 		return out.Usage("push %s needs %s", flag, what)
@@ -175,7 +184,7 @@ func refusePushArgs(args []string) error {
 		}
 	}
 	if len(args) > 0 {
-		return out.Usage("push takes no arguments but --no-wait, --ready, --onto-main, --tag <tag> and --ref <branch>: it pushes HEAD to the "+
+		return out.Usage("push takes no arguments but --no-wait, --ready, --onto-main, --to <branch>, --tag <tag> and --ref <branch>: it pushes HEAD to the "+
 			"branch's upstream (%s)", args[0])
 	}
 	return nil

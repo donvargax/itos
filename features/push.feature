@@ -221,7 +221,7 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the remote's branch ends with "chore: tidy the docs"
     And the remote's branch does not have "feat: add the widget"
     And the remote has no branch "worktree-agent-1"
-    And its output says "itos push --ref worktree-agent-1"
+    And its output says "itos push --to worktree-agent-1"
 
   # The meeting itself: git worktree add -b with no start point makes the
   # branch at HEAD with no upstream, as Claude Code's isolation does. The
@@ -277,7 +277,7 @@ Feature: itos push, the pull-rebase-push routine as one command
     Then itos exits with code 1
     And its output says "plan/demo"
     And its output says "no upstream"
-    And its output says "itos push --ref plan/demo"
+    And its output says "itos push --to plan/demo"
     And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
     And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
     And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
@@ -289,7 +289,7 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
 
   @ID-PUSH-25 @bug-169 @issue-303
-  Scenario: A trunk branch tracking a differently named upstream refuses before changing either branch
+  Scenario: A trunk branch tracking a differently named upstream warns and pushes HEAD there
     Given the clone has the annotated tag "before-main" on its HEAD
     And the clone is on the new branch "plan/demo"
     And the clone's git config says "branch.plan/demo.remote" is "origin"
@@ -297,18 +297,18 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the clone has the commit "feat: add the widget" touching "widget.md"
     And the clone has the annotated tag "before-topic" on its HEAD
     When itos runs "push"
-    Then itos exits with code 1
+    Then itos exits with code 0
     And its output says "plan/demo"
     And its output says "origin/main"
-    And its output says "itos push --ref plan/demo"
-    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And its output says "Warning:"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-topic^{}"
     And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
     And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
     And the remote has no branch "plan/demo"
     When itos runs "push --ref plan/demo"
     Then itos exits with code 0
     And the remote's ref "refs/heads/plan/demo" equals the clone's ref "refs/tags/before-topic^{}"
-    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-topic^{}"
 
   # --ref main names the local main, never HEAD:main. The two local heads
   # differ, and both can fast-forward the remote's main before the first push.
@@ -383,13 +383,14 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the remote's branch does not have "feat: add the widget"
 
   # The printed command must survive real shell parsing, not just argv
-  # splitting. An unset merge value and a main upstream exercise both refusals.
+  # splitting. A differently named configured upstream is pushed with a warning
+  # instead; ID-PUSH-29 covers that route.
   @ID-PUSH-27 @bug-169 @issue-303
-  Scenario Outline: A refusal prints a runnable recovery command for a branch needing shell quotes
+  Scenario: A refusal prints a runnable recovery command for a branch needing shell quotes
     Given the clone has the annotated tag "before-main" on its HEAD
     And the clone is on the new branch "release(v2)"
     And the clone's git config says "branch.release(v2).remote" is "origin"
-    And the clone's git config says "branch.release(v2).merge" is "<merge>"
+    And the clone's git config says "branch.release(v2).merge" is ""
     And the clone has the commit "feat: add the widget" touching "widget.md"
     And the clone has the annotated tag "before-topic" on its HEAD
     When itos runs "push"
@@ -401,16 +402,11 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
     And the clone's ref "refs/heads/release(v2)" equals its ref "refs/tags/before-topic^{}"
 
-    Examples:
-      | merge           |
-      |                 |
-      | refs/heads/main |
-
   # Main stays checked out in the original clone, with its own unpushed
   # commit. The topic forks before it, and remote main advances independently:
   # Both plain upstream routing and --to must send HEAD, not read or move the
   # other worktree's main. --to chooses a branch different from the upstream.
-  @ID-PUSH-28 @bug-170 @issue-311 @wip
+  @ID-PUSH-28 @bug-170 @issue-311
   Scenario Outline: A linked topic lands HEAD on remote main without moving another worktree's local main
     Given ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
     And the watched run's jobs "ci" and "platform" succeed
@@ -448,7 +444,7 @@ Feature: itos push, the pull-rebase-push routine as one command
 
   # A configured upstream is the destination even when its name differs.
   # Warn about both names instead of v8.50.1's refusal. No target is inferred.
-  @ID-PUSH-29 @bug-170 @issue-311 @wip
+  @ID-PUSH-29 @bug-170 @issue-311
   Scenario Outline: A differently named configured upstream receives HEAD with a warning naming source and destination
     Given the real git runs "push origin refs/heads/main:refs/heads/<target>"
     And the clone has the annotated tag "before-main" on its HEAD
@@ -473,7 +469,7 @@ Feature: itos push, the pull-rebase-push routine as one command
 
   # The existing no-upstream refusal regressions remain; this one changes
   # only its recovery contract and runs that command against a missing target.
-  @ID-PUSH-30 @bug-170 @issue-311 @wip
+  @ID-PUSH-30 @bug-170 @issue-311
   Scenario: A worktree with no upstream refuses and prints its own branch as an explicit HEAD destination
     Given the clone has the annotated tag "before-main" on its HEAD
     And the clone has a linked worktree on the new branch "release(v2)", where itos runs

@@ -31,6 +31,7 @@ type Query struct {
 	Ready      bool
 	OntoMain   bool
 	Tags, Refs []string
+	To         string // --to: trunk destination for HEAD, not a local branch to send
 	Threads    bool
 	Thread     string
 	PullNumber int
@@ -122,7 +123,7 @@ func (h Handler) Handle(ctx context.Context, q Query, o Out) (Answer, error) {
 		return Answer{}, out.Usage("push refuses core.hooksPath set by git -c: it moves the hooks git runs, skipping the " +
 			"repository's own; push without it")
 	}
-	r := pushRun{ports: h.ports, o: o, origin: q.Origin, git: o.Stdout, noWait: q.NoWait, markReady: q.Ready, ontoMain: q.OntoMain, began: now()}
+	r := pushRun{ports: h.ports, o: o, origin: q.Origin, git: o.Stdout, noWait: q.NoWait, markReady: q.Ready, ontoMain: q.OntoMain, to: q.To, began: now()}
 	if o.JSON {
 		r.git = o.Stderr
 	}
@@ -151,6 +152,11 @@ func (h Handler) Handle(ctx context.Context, q Query, o Out) (Answer, error) {
 		}
 	}
 	pr := r.prMode(ctx)
+	if q.To != "" && pr {
+		return r.report(policy, "to-under-pr",
+			"itos push: --to names a trunk destination, and push.mode is pr; nothing was fetched or pushed.",
+			"Run itos push from the item's branch to use its pull request."), nil
+	}
 	if q.OntoMain && !pr {
 		return r.report(policy, "onto-main-without-pr",
 			"itos push: --onto-main brings an item's branch up to main, and push.mode is not pr in this config; nothing was fetched or pushed.",
@@ -209,15 +215,20 @@ func (h Handler) Handle(ctx context.Context, q Query, o Out) (Answer, error) {
 				"Run itos push --ready from the item's branch."), nil
 		}
 		onMain = true
+	} else if q.To != "" {
+		ref, r.branch = "refs/heads/"+q.To, q.To
 	} else if !set {
 		return r.report(policy, "no-upstream",
 			fmt.Sprintf("itos push: %s has no upstream; nothing was fetched or pushed.", branch),
-			fmt.Sprintf("Run itos push --ref %s to push that local branch to %s/%s.", draft.Quote(branch), remote, branch)), nil
+			fmt.Sprintf("Run itos push --to %s to push HEAD to %s/%s.", draft.Quote(branch), remote, branch)), nil
 	}
-	if set && r.branch != branch {
-		return r.report(policy, "upstream-mismatch",
-			fmt.Sprintf("itos push: local branch %s tracks %s, whose branch name differs; nothing was fetched or pushed.", branch, r.upstream()),
-			fmt.Sprintf("Run itos push --ref %s to push that local branch to %s/%s.", draft.Quote(branch), remote, branch)), nil
+	if q.To == "" && set && r.branch != branch {
+		if pr {
+			return r.report(policy, "upstream-mismatch",
+				fmt.Sprintf("itos push: local branch %s tracks %s, whose branch name differs; nothing was fetched or pushed.", branch, r.upstream()),
+				fmt.Sprintf("Run itos push --ref %s to push that local branch to %s/%s.", draft.Quote(branch), remote, branch)), nil
+		}
+		fmt.Fprintf(o.Stderr, "Warning: local branch %s tracks %s, whose branch name differs; pushing HEAD to %s.\n", branch, r.upstream(), r.upstream())
 	}
 	onto, exists, failure, failed := r.fetch(ctx, remote, ref)
 	if failed {

@@ -838,7 +838,7 @@ func TestPushIsTrunkUnlessTheConfigSaysPr(t *testing.T) {
 				}
 				code, stdout, stderr, _ := call(t, f)
 				if branch != "main" {
-					if code != policy || len(f.pushed) != 0 || len(f.ghCalls) != 0 || !strings.Contains(stderr, "itos push --ref tidy") {
+					if code != policy || len(f.pushed) != 0 || len(f.ghCalls) != 0 || !strings.Contains(stderr, "itos push --to tidy") {
 						t.Errorf("exit %d, pushed %v\n%s%s", code, f.pushed, stdout, stderr)
 					}
 					return
