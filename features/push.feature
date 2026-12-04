@@ -309,6 +309,74 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the remote's branch does not have "feat: add the widget"
     And the remote has no branch "worktree-agent-1"
 
+  # Issue 303: main is an ancestor of the topic, so the unsafe destination
+  # succeeds as a fast-forward rather than failing for unrelated history.
+  # The linked worktree has no upstream; neither it nor main may move on refusal.
+  @ID-PUSH-24 @bug-169 @issue-303 @wip
+  Scenario: An untracked worktree branch refuses an implicit trunk push and names its explicit push
+    Given the clone has the annotated tag "before-main" on its HEAD
+    And the clone has a linked worktree on the new branch "plan/demo", where itos runs
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And its output says "plan/demo"
+    And its output says "no upstream"
+    And its output says "itos push --ref plan/demo"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
+    And the clone's branch "plan/demo" has no upstream
+    And the remote has no branch "plan/demo"
+    When itos runs "push --ref plan/demo"
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/plan/demo" equals the clone's ref "refs/tags/before-topic^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+
+  @ID-PUSH-25 @bug-169 @issue-303 @wip
+  Scenario: A trunk branch tracking a differently named upstream refuses before changing either branch
+    Given the clone has the annotated tag "before-main" on its HEAD
+    And the clone is on the new branch "plan/demo"
+    And the clone's git config says "branch.plan/demo.remote" is "origin"
+    And the clone's git config says "branch.plan/demo.merge" is "refs/heads/main"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And its output says "plan/demo"
+    And its output says "origin/main"
+    And its output says "itos push --ref plan/demo"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
+    And the remote has no branch "plan/demo"
+    When itos runs "push --ref plan/demo"
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/plan/demo" equals the clone's ref "refs/tags/before-topic^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+
+  # --ref main names the local main, never HEAD:main. The two local heads
+  # differ, and both can fast-forward the remote's main before the first push.
+  @ID-PUSH-26 @bug-169 @issue-303 @wip
+  Scenario: After implicit refusal an explicit main push sends local main rather than the topic HEAD
+    Given the clone has the annotated tag "before-remote-main" on its HEAD
+    And the clone has the commit "docs: change main" touching "main.md"
+    And the clone has the annotated tag "before-local-main" on its HEAD
+    And the clone is on the new branch "plan/demo"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-remote-main^{}"
+    And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-local-main^{}"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    When itos runs "push --ref main"
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-local-main^{}"
+    And the remote's branch does not have "feat: add the widget"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    And the remote has no branch "plan/demo"
+
   # A remote with branches whose HEAD names none of them gives no default
   # branch, and falling back to the branch's own name is the bug: refused
   # before anything is fetched or pushed, exit 3, as slice 174 refuses it
