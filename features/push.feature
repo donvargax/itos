@@ -408,35 +408,47 @@ Feature: itos push, the pull-rebase-push routine as one command
 
   # Main stays checked out in the original clone, with its own unpushed
   # commit. The topic forks before it, and remote main advances independently:
-  # --to must rebase and send HEAD, not read or move the other worktree's main.
+  # Both plain upstream routing and --to must send HEAD, not read or move the
+  # other worktree's main. --to chooses a branch different from the upstream.
   @ID-PUSH-28 @bug-170 @issue-311 @wip
-  Scenario: An explicit trunk destination rebases and lands only the linked worktree's HEAD
-    Given the pre-push hook is installed
+  Scenario Outline: A linked topic lands HEAD on remote main without moving another worktree's local main
+    Given ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And the watched run's jobs "ci" and "platform" succeed
+    And the pre-push hook is installed
     And hooks.pre_push's commands record that they ran
+    And git pushes HEAD to the remote's new branch "elsewhere"
     And the clone has the annotated tag "before-fork" on its HEAD
     And the clone has the commit "docs: local main only" touching "main-only.md"
     And the clone has the annotated tag "before-local-main" on its HEAD
     And the clone has a linked worktree on the new branch "plan/demo" at "before-fork", where itos runs
     And the clone's git config says "branch.plan/demo.remote" is "origin"
-    And the clone's git config says "branch.plan/demo.merge" is "refs/heads/main"
+    And the clone's git config says "branch.plan/demo.merge" is "refs/heads/<upstream>"
     And the clone has the commit "docs: land the topic" touching "topic.md"
     And the remote has gained the commit "docs: independent main" touching "remote-only.md"
     And the remote's head is tagged "before-target"
-    When itos runs "push --to main"
+    When itos runs "push <flags>"
     Then itos exits with code 0
     And the remote's ref "refs/heads/main" equals the clone's ref "HEAD"
     And the remote's ref "refs/tags/before-target" equals the clone's ref "HEAD^"
     And the remote's branch ends with "docs: independent main" then "docs: land the topic", with no merge commit
     And the remote's branch does not have "docs: local main only"
+    And the remote's ref "refs/heads/elsewhere" equals the clone's ref "refs/tags/before-fork^{}"
     And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-local-main^{}"
     And the remote has no branch "plan/demo"
     And hooks.pre_push's commands ran
     And its output names the remote branch's head as the commit pushed
+    And its output says "https://ci.example/runs/1"
+    And the fake GitHub was asked for the run of the clone's HEAD
 
-  # The recovery names the upstream destination, not the local topic. Parsing
-  # it through sh also proves shell quoting for a destination with parentheses.
+    Examples:
+      | upstream  | flags     |
+      | main      |           |
+      | elsewhere | --to main |
+
+  # A configured upstream is the destination even when its name differs.
+  # Warn about both names instead of v8.50.1's refusal. No target is inferred.
   @ID-PUSH-29 @bug-170 @issue-311 @wip
-  Scenario Outline: A mismatched worktree upstream refuses and prints a working explicit HEAD destination
+  Scenario Outline: A differently named configured upstream receives HEAD with a warning naming source and destination
     Given the real git runs "push origin refs/heads/main:refs/heads/<target>"
     And the clone has the annotated tag "before-main" on its HEAD
     And the clone has a linked worktree on the new branch "plan/demo", where itos runs
@@ -445,21 +457,18 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the clone has the commit "docs: land the topic" touching "topic.md"
     And the clone has the annotated tag "before-topic" on its HEAD
     When itos runs "push"
-    Then itos exits with code 1
-    And its output says "origin/<target>"
-    And its output says "itos push --to <argument>"
-    And the remote's ref "refs/heads/<target>" equals the clone's ref "refs/tags/before-main^{}"
-    And the clone's ref "HEAD" equals its ref "refs/tags/before-topic^{}"
-    When the shell runs the printed push recovery command
     Then itos exits with code 0
+    And its output says "Warning: local branch plan/demo tracks origin/<target>"
+    And its output says "pushing HEAD to origin/<target>"
     And the remote's ref "refs/heads/<target>" equals the clone's ref "HEAD"
+    And the clone's ref "HEAD" equals its ref "refs/tags/before-topic^{}"
     And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
     And the remote has no branch "plan/demo"
 
     Examples:
-      | target      | argument      |
-      | main        | main          |
-      | release(v2) | 'release(v2)' |
+      | target      |
+      | main        |
+      | release(v2) |
 
   # The existing no-upstream refusal regressions remain; this one changes
   # only its recovery contract and runs that command against a missing target.
