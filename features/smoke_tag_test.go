@@ -11,6 +11,7 @@ import (
 )
 
 func initializeSmokeTag(sc *godog.ScenarioContext, w *world) {
+	sc.Step(`^a feature file "([^"]*)" with the wip scenario "([^"]*)"$`, w.wipFeatureFile)
 	sc.Step(`^the kind's smoke config is "([^"]*)"$`, func(mapping string) error {
 		w.config.smokeConfig = mapping
 		return w.writeConfig()
