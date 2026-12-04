@@ -51,6 +51,12 @@ everything after <kind> added to it as given (a -- right after <kind> is taken,
 to pass what looks like an itos flag, and not passed on); its exit code is the
 runner's.
 
+The smoke set comes from tests.<kind>.smoke.file, or for Gherkin from
+smoke: { tag: '@smoke', every_file: true }. The tag form needs no shared
+list or reasons. check refuses the smoke tag on a scenario carrying the
+kind's wip_tag; run passes the configured tag as {pattern} in run.select,
+using the runner's own selection syntax. ids lists the live tagged IDs.
+
 --json (check): {"schema":1,"kind","ok","ids","problems":[{"rule","message","fix"}]}
 --json (ids):   {"schema":1,"kind","ids"}`,
 
@@ -94,6 +100,8 @@ scenarios keep their ID, name, tags and steps exactly, none is lost or turned
 ones may come, go or change, and comment lines and the feature's description (the free
 text under Feature:) are never compared. A rename the kind's
 range check { builtin: moves } lists in allowed_renames passes. A scenario
+tag listed in that check's ignored_tags may be added or removed; tokens
+match exactly, and ID, WIP, name and steps stay compared. A scenario
 going live (a new live one, or one losing its @wip) is reported: there is no
 message here, and it is the commit's footer that allows it, when the check
 sets code, the footer for the kind (Scenarios:) names it and the commit

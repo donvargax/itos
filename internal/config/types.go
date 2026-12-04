@@ -234,6 +234,7 @@ type Kind struct {
 	Recognize []Recognize `json:"recognize"`
 	Smoke     struct {
 		File      *string `json:"file"`
+		Tag       *string `json:"tag"`
 		EveryFile bool    `json:"every_file"`
 		AddHint   *string `json:"add_hint"`
 	} `json:"smoke"`
@@ -272,7 +273,7 @@ type Recognize struct {
 
 // RangeCheck is a kind's rule on how its tests may change between two trees:
 // commands run on the staged tree and over a range, or the built-in moves
-// rule, with its renames and its code, the paths of the code under test
+// rule, with its renames, ignored scenario tags and its code, the paths of the code under test
 // ($path_sets expanded), which a commit bringing a test live outside
 // except_types may not touch (slice 134).
 type RangeCheck struct {
@@ -282,6 +283,7 @@ type RangeCheck struct {
 	Range          *string           `json:"range"`
 	Builtin        *string           `json:"builtin"`
 	AllowedRenames map[string]string `json:"allowed_renames"`
+	IgnoredTags    []string          `json:"ignored_tags"`
 	Code           []string          `json:"code"`
 }
 

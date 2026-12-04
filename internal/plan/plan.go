@@ -423,6 +423,9 @@ func Make(cfg *config.Loaded, in Input) (*Plan, error) {
 		if !in.Prose {
 			if in.Known {
 				selections = append(selections, tests.IDs(append(append([]string{}, in.Smoke...), in.Scenarios...)...))
+				// Keep the snapshot's IDs while also selecting ID-less smoke
+				// scenarios by the configured tag. For a file set this adds no IDs.
+				selections = append(selections, tests.SmokeSelection(cfg.Tests.Values[kind], nil))
 			} else {
 				selections = append(selections, tests.Whole())
 			}

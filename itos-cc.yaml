@@ -12,6 +12,15 @@ mutation:
       - features/*_test.go
       - features/testdata/**
   exceptions:
+    - file: internal/tests/moves_tags.go
+      function: github.com/donvargax/itos/v8/internal/tests#withoutMoveTags
+      hash: ee2349e5363d11d5
+      line_in_function: 25
+      column: 16
+      original: "0"
+      replacement: "1"
+      reason: "Equivalent: first starts at -1 and is then assigned only a scenario tag's zero-based line. Gherkin requires the Feature declaration before a scenario's own tags, so that line is at least 1; feature tags are inherited, not in s.Tags. Invalid Gherkin returns before the walk. Thus first is -1 or at least 1, never 0, and first < 0 and first < 1 choose the same surviving tag line."
+      line_text: if first < 0 {
     - file: internal/ledger/nextid.go
       function: github.com/donvargax/itos/v8/internal/ledger#NextIDAfter
       hash: aa4a7f149c20977d
