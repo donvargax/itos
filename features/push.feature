@@ -488,3 +488,28 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the remote's ref "refs/heads/release(v2)" equals the clone's ref "HEAD"
     And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
     And the clone's branch "release(v2)" has no upstream
+
+  # A leading plus is legal in a branch name. --to names the destination
+  # literally; the pushed refspec must not interpret it as a force marker.
+  @ID-PUSH-31 @bug-170 @issue-311 @wip
+  Scenario: No-upstream recovery publishes HEAD to a literal plus-prefixed destination
+    Given the remote has the branch "untouched" at its HEAD
+    And the clone has the annotated tag "before-main" on its HEAD
+    And the clone has a linked worktree on the new branch "+topic", where itos runs
+    And the clone has the commit "docs: publish the plus topic" touching "topic.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And its output says "no upstream"
+    And its output says "itos push --to +topic"
+    And the remote has no branch "+topic"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the remote's ref "refs/heads/untouched" equals the clone's ref "refs/tags/before-main^{}"
+    When the shell runs the printed push recovery command
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/+topic" equals the clone's ref "HEAD"
+    And the clone's ref "HEAD" equals its ref "refs/tags/before-topic^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the remote's ref "refs/heads/untouched" equals the clone's ref "refs/tags/before-main^{}"
+    And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
+    And the clone's branch "+topic" has no upstream
