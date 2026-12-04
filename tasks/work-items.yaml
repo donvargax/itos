@@ -11280,17 +11280,9 @@ items:
     title: Select the Gherkin smoke scenarios by a tag in each feature file (#103)
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: slice
-    why: >
-      Was p1-smoke-beside-feature.
-      #103 (a repository moving to vertical slices with parallel agents): every new or renamed
-      feature file edits features/smoke.yaml, the one file parallel branches always meet in. A smoke
-      tag on the scenario (the gherkin adapter; its reason in a comment above it) or a per-file
-      sidecar the smoke config globs would let tests smoke check keep its rule (one live entry per
-      file) without the shared list. The tag is preferred. Matters as soon as several lanes add
-      feature files (the slices refactor's step 9).
     tags: [tests, v8]
 
   - id: p1-decision-record-amends
