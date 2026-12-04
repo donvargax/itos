@@ -247,6 +247,37 @@ Feature: Live scenarios only move, by a rule itos ships
     Then itos exits with code 1
     And its output says "turns the live scenario ID-A-01 wip"
 
+  # An ignored line at column one must not change the surviving ID line's
+  # two-space indentation, in either direction (slice 228 diff review).
+  @ID-MOVES-27 @slice-228 @bug-167 @wip
+  Scenario: Adding an ignored standalone tag with different indentation passes the moves rule
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is staged with the column-one tag "@smoke"
+    When itos checks the staged moves of the kind "scenario"
+    Then itos exits with code 0
+    When the commit-msg hook checks the message:
+      """
+      test: choose the smoke scenario
+
+      Task: T-001
+      """
+    Then itos exits with code 0
+
+  @ID-MOVES-28 @slice-228 @bug-167 @wip
+  Scenario: Removing an ignored standalone tag with different indentation passes the moves rule
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is committed with the column-one tag "@smoke"
+    And the scenario "@ID-A-01" is staged without the tag "@smoke"
+    When itos checks the staged moves of the kind "scenario"
+    Then itos exits with code 0
+    When the commit-msg hook checks the message:
+      """
+      test: leave the smoke set
+
+      Task: T-001
+      """
+    Then itos exits with code 0
+
   # Slice 228, issue #307: ignored_tags belongs to the moves comparison
   # alone. A run-selection tag may change without changing the scenario's
   # identity, liveness, name or steps; unlisted tag tokens stay compared.
