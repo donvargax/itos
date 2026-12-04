@@ -2,6 +2,8 @@ package tests
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -53,6 +55,7 @@ tests:
 	cfg.Trees = porttest.Trees{Common: ".git", Files: map[string]map[string]string{
 		"abc":   {"features/a.feature": text, "other/b.feature": strings.ReplaceAll(text, "ID-A-01", "ID-B-01")},
 		"index": {"features/c.feature": strings.ReplaceAll(text, "ID-A-01", "ID-C-01"), "other/d.feature": strings.ReplaceAll(text, "ID-A-01", "ID-D-01")},
+		"bad":   {"features/a.feature": "not a feature\n"},
 	}}
 	cfg.Source, _ = cfg.Trees.At(context.Background(), "index")
 	k, _ := KindOf(cfg, "scenario")
@@ -71,6 +74,9 @@ tests:
 	if err != nil || !reflect.DeepEqual(SmokeIDs(k, files), []string{"ID-D-01"}) {
 		t.Fatalf("source's root override: %+v, %v", files, err)
 	}
+	if _, err := LoadSmokeAt(cfg, "scenario", "bad"); err == nil || !strings.Contains(err.Error(), "features/a.feature") {
+		t.Fatalf("malformed selected feature: %v", err)
+	}
 	if _, err := loadTagSmoke(cfg, "missing", "abc", nil); err == nil {
 		t.Fatal("missing kind was accepted")
 	}
@@ -79,6 +85,24 @@ tests:
 	cfg.Tests.Values["scenario"] = broken
 	if _, err := loadTagSmoke(cfg, "scenario", "abc", nil); err == nil {
 		t.Fatal("missing root was accepted")
+	}
+}
+
+func TestLoadTagSmokeReadError(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.Mkdir("features", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "missing"), filepath.Join("features", "a.feature")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	cfg := load(t, `version: 1
+tests:
+  scenario: { root: features, id: "ID-[A-Z]+-\\d+", smoke: { tag: "@smoke" } }
+`)
+	if _, err := LoadSmoke(cfg, "scenario"); err == nil || !os.IsNotExist(err) {
+		t.Fatalf("unreadable feature: %v", err)
 	}
 }
 

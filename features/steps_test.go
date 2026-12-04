@@ -1063,10 +1063,12 @@ func (w *world) writeConfig() error {
 		// A runner that only says what it would run, as the conformance case's
 		// does, and a check written as "run-scenarios <pattern>" read back as a
 		// selection of the kind.
-		b.WriteString(`    run:
-      whole: "echo run every scenario"
-      select: "printf 'run %s\\n' {pattern}"
-      ids_pattern: "@(?:{ids})\\b"
+		selection := w.config.runSelect
+		if selection == "" {
+			selection = "printf 'run %s\\n' {pattern}"
+		}
+		fmt.Fprintf(&b, "    run:\n      whole: \"echo run every scenario\"\n      select: %q\n", selection)
+		b.WriteString(`      ids_pattern: "@(?:{ids})\\b"
     recognize:
       - { command: "run-scenarios {pattern}", as: pattern }
 `)

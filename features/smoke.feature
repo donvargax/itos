@@ -189,6 +189,20 @@ Feature: itos tests smoke run, the smoke set run through the kind's runner
     Then itos exits with code 0
     And the smoke check reports 1 IDs
 
+  # The tag passed to the runner selects ID-less smoke scenarios too. CI
+  # must not reduce that selection to the smoke IDs it can list.
+  @ID-SMOKE-18 @slice-228 @bug-168 @wip
+  Scenario: CI passes the smoke tag to the runner when the smoke scenarios have no IDs
+    Given the CI steps run the named tests of the kind "scenario"
+    And the feature file "a.feature" has an ID-less scenario tagged "@quick"
+    And the kind's smoke config is "{ tag: '@quick', every_file: true }"
+    And the smoke list file is missing
+    And the kind "scenario" runs a selection as "./record-run --tags={pattern}"
+    And the commit "test: select the smoke tag" naming the task "T-001" on top of it
+    When itos runs CI over the commits after the first
+    Then itos exits with code 0
+    And "record-run" was given "--tags=@quick"
+
   @ID-SMOKE-17 @slice-228 @bug-167
   Scenario: The tag smoke check does not read malformed files outside the features override
     Given a smoke copy in "copy" with the tagged scenario "@ID-COPY-01"
