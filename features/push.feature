@@ -384,7 +384,7 @@ Feature: itos push, the pull-rebase-push routine as one command
 
   # The printed command must survive real shell parsing, not just argv
   # splitting. An unset merge value and a main upstream exercise both refusals.
-  @ID-PUSH-27 @bug-169 @issue-303 @wip
+  @ID-PUSH-27 @bug-169 @issue-303
   Scenario Outline: A refusal prints a runnable recovery command for a branch needing shell quotes
     Given the clone has the annotated tag "before-main" on its HEAD
     And the clone is on the new branch "release(v2)"

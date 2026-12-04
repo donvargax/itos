@@ -97,6 +97,7 @@ What every command meets:
 - The Claude Code guard: `internal/slices/guard`.
 - YAML read as itos reads it, and edited in place: `internal/value`.
 - New IDs' numbers, the version: `internal/nextid`, `internal/version`.
+- Shell quoting for printed recovery commands: `internal/draft.Quote`.
 
 ## Rules that cross packages
 
