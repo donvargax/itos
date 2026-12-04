@@ -11276,14 +11276,15 @@ items:
       p3-guard-replacement's guided commits replace it.
     tags: [commit, v9]
 
-  - id: p1-smoke-beside-feature
-    title: A feature file can declare its own smoke scenario, so the smoke set needs no shared file
+  - id: slice-228
+    title: Select the Gherkin smoke scenarios by a tag in each feature file (#103)
     phase: 1
     owner: null
     status: todo
     depends_on: []
-    kind: idea
+    kind: slice
     why: >
+      Was p1-smoke-beside-feature.
       #103 (a repository moving to vertical slices with parallel agents): every new or renamed
       feature file edits features/smoke.yaml, the one file parallel branches always meet in. A smoke
       tag on the scenario (the gherkin adapter; its reason in a comment above it) or a per-file
