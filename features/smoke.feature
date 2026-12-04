@@ -191,7 +191,7 @@ Feature: itos tests smoke run, the smoke set run through the kind's runner
 
   # The tag passed to the runner selects ID-less smoke scenarios too. CI
   # must not reduce that selection to the smoke IDs it can list.
-  @ID-SMOKE-18 @slice-228 @bug-168 @wip
+  @ID-SMOKE-18 @slice-228 @bug-168
   Scenario: CI passes the smoke tag to the runner when the smoke scenarios have no IDs
     Given the CI steps run the named tests of the kind "scenario"
     And the feature file "a.feature" has an ID-less scenario tagged "@quick"

@@ -105,6 +105,9 @@
 // its report and count use that one set. SmokeIssues checks every Gherkin
 // scenario, including ID-less ones; SmokeIDs leaves tagged WIP and ID-less
 // scenarios out of the ID listing.
+// SmokeSelection carries the tag into smoke run, recognized smoke checks
+// and CI's merged run, so ID-less scenarios accepted by the check still run.
+// The CI plan also retains the smoke IDs read at its requested data tree.
 //
 // # Range checks and the moves rule
 //

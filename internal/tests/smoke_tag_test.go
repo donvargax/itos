@@ -134,3 +134,16 @@ tests:
 		t.Fatalf("every_file false: %+v", issues)
 	}
 }
+
+func TestRecognizeTagSmoke(t *testing.T) {
+	cfg := load(t, `version: 1
+tests:
+  scenario:
+    smoke: { tag: "@smoke" }
+    recognize: [{ command: "smoke-run", as: smoke }]
+`)
+	selection, ok, err := Recognize(cfg, "scenario", "smoke-run", nil)
+	if err != nil || !ok || selection.Kind != SelectPattern || selection.Pattern != "@smoke" {
+		t.Fatalf("recognized smoke selection: %+v, %t, %v", selection, ok, err)
+	}
+}

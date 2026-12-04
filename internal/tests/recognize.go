@@ -35,8 +35,8 @@ func templateRegexp(command string) (*regexp.Regexp, error) {
 // flags, a pattern the shell would expand): that check runs as it is. Each
 // of the kind's recognize templates is tried in order on each of the check's
 // readings (config.Readings), so one written for itos reads a check that
-// calls hooks.bin. `as: whole` is every test, `as: smoke` the smoke set given
-// (its IDs), and any other the pattern its `{pattern}` matched; a template
+// calls hooks.bin. `as: whole` is every test, `as: smoke` the configured tag
+// or the smoke IDs given, and any other the pattern its `{pattern}` matched; a template
 // without one matches nothing that way, and the next is tried.
 func Recognize(cfg *config.Loaded, name, command string, smoke []string) (Selection, bool, error) {
 	k, err := KindOf(cfg, name)
@@ -62,7 +62,7 @@ func Recognize(cfg *config.Loaded, name, command string, smoke []string) (Select
 		case "whole":
 			return Whole(), true, nil
 		case "smoke":
-			return IDs(smoke...), true, nil
+			return SmokeSelection(k, smoke), true, nil
 		}
 		// A group that did not match is "" in Go, undefined in JavaScript; a
 		// group that did holds one character at least.

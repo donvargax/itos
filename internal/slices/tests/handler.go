@@ -194,10 +194,7 @@ func (h Handler) smokeRun(ctx context.Context, q Query) (Answer, error) {
 	if err != nil {
 		return Answer{}, err
 	}
-	selection := namedtests.IDs(namedtests.SmokeIDs(k, smoke)...)
-	if k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
-		selection = namedtests.Pattern(*k.Smoke.Tag)
-	}
+	selection := namedtests.SmokeSelection(k, namedtests.SmokeIDs(k, smoke))
 	run, ok, err := namedtests.CommandFor(cfg, q.Kind, []namedtests.Selection{selection})
 	if err != nil {
 		return Answer{}, err

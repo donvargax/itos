@@ -200,6 +200,15 @@ func SmokeIDs(k config.Kind, smoke []SmokeFile) []string {
 	return ids
 }
 
+// SmokeSelection preserves a tag smoke set, including ID-less scenarios,
+// when a runner or a merged CI check selects it. File-form sets select IDs.
+func SmokeSelection(k config.Kind, ids []string) Selection {
+	if k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
+		return Pattern(*k.Smoke.Tag)
+	}
+	return IDs(ids...)
+}
+
 // liveScenarios are each file's live test IDs, keyed by its path relative to
 // the kind's root, in the order the adapter lists the files; a file with no
 // live test is there with none.
