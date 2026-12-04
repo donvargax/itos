@@ -416,7 +416,7 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the watched run's jobs "ci" and "platform" succeed
     And the pre-push hook is installed
     And hooks.pre_push's commands record that they ran
-    And git pushes HEAD to the remote's new branch "elsewhere"
+    And the remote has the branch "elsewhere" at its HEAD
     And the clone has the annotated tag "before-fork" on its HEAD
     And the clone has the commit "docs: local main only" touching "main-only.md"
     And the clone has the annotated tag "before-local-main" on its HEAD
@@ -426,6 +426,7 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the clone has the commit "docs: land the topic" touching "topic.md"
     And the remote has gained the commit "docs: independent main" touching "remote-only.md"
     And the remote's head is tagged "before-target"
+    And none of hooks.pre_push's commands ran
     When itos runs "push <flags>"
     Then itos exits with code 0
     And the remote's ref "refs/heads/main" equals the clone's ref "HEAD"
