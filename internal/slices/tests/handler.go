@@ -185,7 +185,7 @@ func (h Handler) smokeIDs(ctx context.Context, q Query) (Answer, error) {
 }
 
 // smokeRun is `tests smoke run <kind> [--] [<runner args>…]`: the kind's run
-// of exactly the smoke set (its select template over the smoke IDs), the
+// of exactly the smoke set (its select template over the smoke IDs or tag), the
 // arguments each one shell word after it, through the Shell port. Its code
 // is the runner's, 1 when the runner did not exit by itself, as spawnSync's
 // `status ?? 1`. An empty smoke set runs nothing.
@@ -194,7 +194,11 @@ func (h Handler) smokeRun(ctx context.Context, q Query) (Answer, error) {
 	if err != nil {
 		return Answer{}, err
 	}
-	run, ok, err := namedtests.CommandFor(cfg, q.Kind, []namedtests.Selection{namedtests.IDs(namedtests.SmokeIDs(k, smoke)...)})
+	selection := namedtests.IDs(namedtests.SmokeIDs(k, smoke)...)
+	if k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
+		selection = namedtests.Pattern(*k.Smoke.Tag)
+	}
+	run, ok, err := namedtests.CommandFor(cfg, q.Kind, []namedtests.Selection{selection})
 	if err != nil {
 		return Answer{}, err
 	}

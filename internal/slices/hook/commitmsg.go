@@ -267,7 +267,8 @@ func (h Handler) stagedSmokeIssues(ctx context.Context, index port.Source, stage
 		base = "HEAD"
 	}
 	found, _ := configcheck.JudgedSmokeFindings(cfg, func(name, file string) bool {
-		return index.Has(ctx, file) && tests.StagesTestFile(cfg, name, staged, base, ws)
+		tag := cfg.Tests.Values[name].Smoke.Tag
+		return (tag != nil && *tag != "" || index.Has(ctx, file)) && tests.StagesTestFile(cfg, name, staged, base, ws)
 	}, ws)
 	var problems []out.Problem
 	for _, f := range found {

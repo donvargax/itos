@@ -51,10 +51,16 @@ func JudgedSmokeFindings(cfg *config.Loaded, judged func(name, file string) bool
 	var lines []string
 	for _, name := range cfg.Tests.Keys {
 		k := cfg.Tests.Values[name]
-		if k.Smoke.File == nil || *k.Smoke.File == "" {
+		file := ""
+		if k.Smoke.File != nil {
+			file = *k.Smoke.File
+		}
+		if k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
+			file = *k.Smoke.Tag
+		}
+		if file == "" {
 			continue
 		}
-		file := *k.Smoke.File
 		if judged != nil && !judged(name, file) {
 			continue
 		}

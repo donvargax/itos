@@ -1,0 +1,97 @@
+package tests
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/donvargax/itos/v8/internal/store/tree/port/porttest"
+)
+
+func TestTagSmokeFile(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		live       bool
+		selected   []SmokeScenario
+	}{
+		{"standalone and same-line tags", "Feature: A\n  @smoke\n  @ID-A-01\n  Scenario: One\n    When it runs\n  @ID-A-02 @smoke\n  Scenario: Two\n    When it runs\n", true,
+			[]SmokeScenario{{ID: "@ID-A-01"}, {ID: "@ID-A-02"}}},
+		{"exact tokens", "Feature: A\n  @ID-A-01 @smoke-extra\n  Scenario: One\n    When it runs\n", true, nil},
+		{"inherited WIP", "@wip\nFeature: A\n  @ID-A-01 @smoke\n  Scenario: One\n    When it runs\n", false,
+			[]SmokeScenario{{ID: "@ID-A-01", Wip: true}}},
+		{"standalone WIP", "Feature: A\n  @wip\n  @smoke\n  @ID-A-01\n  Scenario: One\n    When it runs\n", false,
+			[]SmokeScenario{{ID: "@ID-A-01", Wip: true}}},
+		{"no ID", "Feature: A\n  @smoke\n  Scenario: Unnamed\n    When it runs\n", false, nil},
+		{"empty", "", false, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			file, err := tagSmokeFile(c.text, "a.feature", "@smoke", movesOptions)
+			if err != nil || file.Live != c.live || !reflect.DeepEqual(file.Scenarios, c.selected) {
+				t.Fatalf("tagSmokeFile: %+v, %v; want live %t, scenarios %+v", file, err, c.live, c.selected)
+			}
+		})
+	}
+	if _, err := tagSmokeFile("not a feature", "a.feature", "@smoke", movesOptions); err == nil {
+		t.Fatal("malformed Gherkin was accepted")
+	}
+	o := movesOptions
+	o.ID = "["
+	if _, err := tagSmokeFile("", "a.feature", "@smoke", o); err == nil {
+		t.Fatal("invalid ID pattern was accepted")
+	}
+}
+
+func TestLoadTagSmokeTrees(t *testing.T) {
+	cfg := load(t, `version: 1
+tests:
+  scenario: { root: features, id: "ID-[A-Z]+-\\d+", tag_prefix: "@", smoke: { tag: "@smoke", every_file: true } }
+`)
+	text := "Feature: A\n  @ID-A-01 @smoke\n  Scenario: One\n    When it runs\n"
+	cfg.Trees = porttest.Trees{Common: ".git", Files: map[string]map[string]string{
+		"abc":   {"features/a.feature": text, "other/b.feature": strings.ReplaceAll(text, "ID-A-01", "ID-B-01")},
+		"index": {"features/c.feature": strings.ReplaceAll(text, "ID-A-01", "ID-C-01")},
+	}}
+	cfg.Source, _ = cfg.Trees.At(context.Background(), "index")
+	k, _ := KindOf(cfg, "scenario")
+	for _, c := range []struct{ at, want string }{{"abc", "ID-A-01"}, {"", "ID-C-01"}} {
+		files, err := LoadSmokeAt(cfg, "scenario", c.at)
+		if err != nil || !reflect.DeepEqual(SmokeIDs(k, files), []string{c.want}) {
+			t.Fatalf("at %q: %+v, %v", c.at, files, err)
+		}
+	}
+	root := "other"
+	files, err := loadTagSmoke(cfg, "scenario", "abc", &root)
+	if err != nil || !reflect.DeepEqual(SmokeIDs(k, files), []string{"ID-B-01"}) {
+		t.Fatalf("root override: %+v, %v", files, err)
+	}
+	if _, err := loadTagSmoke(cfg, "missing", "abc", nil); err == nil {
+		t.Fatal("missing kind was accepted")
+	}
+	broken := cfg.Tests.Values["scenario"]
+	broken.Root = nil
+	cfg.Tests.Values["scenario"] = broken
+	if _, err := loadTagSmoke(cfg, "scenario", "abc", nil); err == nil {
+		t.Fatal("missing root was accepted")
+	}
+}
+
+func TestTagSmokeIssuesAndIDs(t *testing.T) {
+	cfg := load(t, `version: 1
+tests:
+  scenario: { root: features, id: "ID-[A-Z]+-\\d+", tag_prefix: "@", smoke: { tag: "@smoke", every_file: true, add_hint: "choose one" } }
+`)
+	k, _ := KindOf(cfg, "scenario")
+	files := []SmokeFile{{File: "a.feature", Live: true, Scenarios: []SmokeScenario{{ID: "@ID-A-01", Wip: true}}}}
+	issues := tagSmokeIssues(k, files)
+	if len(issues) != 2 || issues[0].Rule != "smoke-not-live" || issues[1].Fix != "choose one" {
+		t.Fatalf("issues: %+v", issues)
+	}
+	if ids := SmokeIDs(k, files); len(ids) != 0 {
+		t.Fatalf("WIP smoke IDs: %v", ids)
+	}
+	k.Smoke.EveryFile = false
+	if issues := tagSmokeIssues(k, files); len(issues) != 1 {
+		t.Fatalf("every_file false: %+v", issues)
+	}
+}

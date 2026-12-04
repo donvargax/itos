@@ -8,8 +8,8 @@
 // # Adapters
 //
 // The built-in Gherkin adapter (gherkin.go, ParseFeature) is the only reader
-// of a feature file's scenarios, by their tag lines, but for their
-// fingerprints (below); a scenario is live when neither its tag line nor its
+// of a feature file's scenarios, by their tag lines, but for fingerprints
+// and tag-based smoke sets (below); a scenario is live when neither its tag line nor its
 // file's header holds @wip. A command adapter is `<command> list --at
 // <tree>` through the config's shell, its output read by value.ParseJSON
 // (keys in JavaScript's order) and held to the protocol, its failures
@@ -82,8 +82,8 @@
 // once. It says false when nothing is selected (an IDs selection with no IDs
 // adds no pattern), and a template the selections need and the kind lacks is
 // a config error. itos compiles none of the templates' patterns: the runner
-// reads them in its own dialect. itos tests smoke run is it over the smoke
-// IDs, its exit the runner's or 1; CI's plan calls the same function for its
+// reads them in its own dialect. itos tests smoke run uses the smoke IDs,
+// or smoke.tag as a pattern, its exit the runner's or 1; CI's plan calls the same function for its
 // one merged run. Recognize (recognize.go) reads a task check back as a
 // selection, each recognize template a pattern whose {pattern} is one shell
 // word, the bare word bounded by JavaScript's whitespace rather than RE2's,
@@ -91,12 +91,17 @@
 //
 // # The smoke set
 //
-// A kind's smoke set (tests.<kind>.smoke.file) has one loader (LoadSmoke,
+// A kind's smoke set (tests.<kind>.smoke.file or a Gherkin smoke.tag) has one loader (LoadSmoke,
 // LoadSmokeAt) and one rule (SmokeIssues), which itos tests smoke check runs
 // and CI runs as a step, and the commit-msg hook runs over the index when a
 // commit stages one of the kind's test files (StagesTestFile: on a Gherkin
 // kind a .feature file under its root, on a command kind a file its adapter
 // lists at the index, or at the commit before for a deletion).
+// The tag form uses Gherkin's scenario and inherited tags, including separate
+// tag lines, and the kind's wip_tag. It needs no reasons or limit per file;
+// every_file still requires a live selection in each file with live scenarios.
+// LoadSmokeAt reads the tags at the requested tree, so CI keeps its data-at
+// selection. SmokeIDs leaves tagged WIP scenarios out; SmokeIssues reports them.
 //
 // # Range checks and the moves rule
 //
@@ -118,6 +123,9 @@
 // place and its last block), since the problems are printed in that order.
 // A live scenario turned wip, moved or not, is refused as one changed is
 // (bug 108); a wip one may be added, changed or removed.
+// With ignored_tags, only this reader canonicalizes scenario tag lines and
+// drops the exact tokens listed (moves_tags.go). ID and WIP tags keep their
+// meaning. Listings, fingerprints and smoke selection still read the tags.
 // On a kind whose adapter is a command the rule compares two adapter
 // listings instead (ListedProblems, moves_command.go), each read once per
 // tree at the index or a commit, a tree that names no commit (the empty

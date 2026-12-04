@@ -294,8 +294,8 @@ func NewMoves(cfg *config.Loaded, ws *Warnings) *Moves {
 
 // featureSet is the kind's feature files at a tree: a commit, or "index"
 // for the staged tree. A tree that cannot be read (no HEAD yet) is empty.
-func (m *Moves) featureSet(name, tree string) (*FeatureSet, error) {
-	key := name + ":" + tree
+func (m *Moves) featureSet(name, tree string, ignored []string) (*FeatureSet, error) {
+	key := name + ":" + tree + ":" + strings.Join(ignored, "\x00")
 	if set, ok := m.sets[key]; ok {
 		return set, nil
 	}
@@ -303,7 +303,7 @@ func (m *Moves) featureSet(name, tree string) (*FeatureSet, error) {
 	if err != nil {
 		return nil, err
 	}
-	set, err := ReadFeatures(texts, o)
+	set, err := readMoveFeatures(texts, o, ignored)
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +329,7 @@ func (m *Moves) featureTexts(name, tree string) (map[string]string, Options, err
 // ownBefore is a merge's feature files before its own changes: the merge's
 // (after), with each of its own paths as its first parent has them, or
 // without it where that parent has none.
-func (m *Moves) ownBefore(name, parent, after string, own []string) (*FeatureSet, error) {
+func (m *Moves) ownBefore(name, parent, after string, own, ignored []string) (*FeatureSet, error) {
 	now, o, err := m.featureTexts(name, after)
 	if err != nil {
 		return nil, err
@@ -349,7 +349,7 @@ func (m *Moves) ownBefore(name, parent, after string, own []string) (*FeatureSet
 			delete(texts, path)
 		}
 	}
-	return ReadFeatures(texts, o)
+	return readMoveFeatures(texts, o, ignored)
 }
 
 // movesCheck is a kind's built-in moves check.
@@ -476,14 +476,14 @@ func (m *Moves) featureProblems(c movesCheck, before, after string, own []string
 	var was *FeatureSet
 	var err error
 	if own != nil {
-		was, err = m.ownBefore(c.kind, before, after, own)
+		was, err = m.ownBefore(c.kind, before, after, own, c.check.IgnoredTags)
 	} else {
-		was, err = m.featureSet(c.kind, before)
+		was, err = m.featureSet(c.kind, before, c.check.IgnoredTags)
 	}
 	if err != nil {
 		return nil, err
 	}
-	now, err := m.featureSet(c.kind, after)
+	now, err := m.featureSet(c.kind, after, c.check.IgnoredTags)
 	if err != nil {
 		return nil, err
 	}
@@ -524,20 +524,22 @@ func (m *Moves) Index(name string) ([]out.Problem, error) {
 		}}}
 	}
 	renames := map[string]string{}
+	var ignored []string
 	live := Live{Footer: m.footer(name)}
 	for _, c := range m.checks() {
 		if c.kind == name {
+			ignored = append(ignored, c.check.IgnoredTags...)
 			for id, to := range c.check.AllowedRenames {
 				renames[id] = to
 			}
 			live.Code = live.Code || c.check.Code != nil
 		}
 	}
-	was, err := m.featureSet(name, "HEAD")
+	was, err := m.featureSet(name, "HEAD", ignored)
 	if err != nil {
 		return nil, err
 	}
-	now, err := m.featureSet(name, "index")
+	now, err := m.featureSet(name, "index", ignored)
 	if err != nil {
 		return nil, err
 	}

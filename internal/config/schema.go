@@ -247,6 +247,7 @@ var schema = about("itos's policy: the ledger, the commit rules, the named tests
 		"recognize", about("Templates that read a task check back as a selection, so CI runs it in the kind's one run.", list(obj([]string{"command", "as"}, "command", str, "as", str))),
 		"smoke", about("The smoke set: the tests every push runs.", obj(nil,
 			"file", about("The smoke set's file.", str),
+			"tag", about("The Gherkin tag selecting the smoke set instead of a file; smoke run passes it through run.select.", str),
 			"every_file", about("Whether every test file needs a smoke test.", boo),
 			"add_hint", about("What a missing smoke test's fix says.", str),
 		)),
@@ -259,6 +260,7 @@ var schema = about("itos's policy: the ledger, the commit rules, the named tests
 				"whose adapter is a command (with supports_at: true), no live test is added, lost, retitled or switched between live and wip; "+
 				"a test going live is allowed as code says.", enum("moves")),
 			"allowed_renames", about("Renames builtin: moves allows, the new scenario name, or a command kind's new test title, by ID.", mapOf(str)),
+			"ignored_tags", about("Exact Gherkin tag tokens builtin: moves leaves out of its comparison; identity, liveness and steps stay compared.", strs),
 			"code", about("builtin: moves's code under test, globs or $path_sets: outside the types excepted, a commit may bring a "+
 				"test live (a new live one, or a wip one made live) when the kind's footer names it and it touches none of these; "+
 				"with no code, only the types excepted may.", strs),

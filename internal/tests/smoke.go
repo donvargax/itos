@@ -15,6 +15,7 @@ import (
 type SmokeScenario struct {
 	ID  string
 	Why string
+	Wip bool
 }
 
 // SmokeFile is one entry of a kind's smoke set (tests.<kind>.smoke.file), a
@@ -25,6 +26,7 @@ type SmokeFile struct {
 	File      string
 	More      *string
 	Scenarios []SmokeScenario
+	Live      bool // tag form: the file has at least one live scenario
 }
 
 // SmokeFileOf is the kind's smoke file, as the config names it.
@@ -134,6 +136,9 @@ func smokeOf(text, where string) ([]SmokeFile, error) {
 
 // LoadSmoke is the kind's smoke set in the working tree.
 func LoadSmoke(cfg *config.Loaded, name string) ([]SmokeFile, error) {
+	if k, err := KindOf(cfg, name); err == nil && k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
+		return loadTagSmoke(cfg, name, cfg.Source.Tree(context.Background()), nil)
+	}
 	path, err := SmokeFileOf(cfg, name)
 	if err != nil {
 		return nil, err
@@ -156,6 +161,9 @@ func LoadSmokeAt(cfg *config.Loaded, name, at string) ([]SmokeFile, error) {
 	if at == "" {
 		return LoadSmoke(cfg, name)
 	}
+	if k, err := KindOf(cfg, name); err == nil && k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
+		return loadTagSmoke(cfg, name, at, nil)
+	}
 	path, err := SmokeFileOf(cfg, name)
 	if err != nil {
 		return nil, err
@@ -176,7 +184,9 @@ func SmokeIDs(k config.Kind, smoke []SmokeFile) []string {
 	ids := []string{}
 	for _, e := range smoke {
 		for _, s := range e.Scenarios {
-			ids = append(ids, BareID(k, s.ID))
+			if !s.Wip {
+				ids = append(ids, BareID(k, s.ID))
+			}
 		}
 	}
 	return ids
@@ -266,6 +276,15 @@ func SmokeIssues(cfg *config.Loaded, name string, smoke []SmokeFile, root *strin
 	k, err := KindOf(cfg, name)
 	if err != nil {
 		return nil, err
+	}
+	if k.Smoke.Tag != nil && *k.Smoke.Tag != "" {
+		if root != nil {
+			smoke, err = loadTagSmoke(cfg, name, cfg.Source.Tree(context.Background()), root)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return tagSmokeIssues(k, smoke), nil
 	}
 	files, live, err := liveScenarios(cfg, name, root, ws)
 	if err != nil {

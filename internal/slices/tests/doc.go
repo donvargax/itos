@@ -13,7 +13,7 @@
 // engine) before the config is read, list --tsv (refused beside --json,
 // before anything is read) projects its live tests through namedtests.TSV
 // from the folder itos runs in, and smoke run runs the kind's select
-// template over the smoke IDs through the Shell port, its exit the
+// template over the smoke IDs, or the configured smoke.tag, through the Shell port, its exit the
 // runner's. tests next-id reads the next free tag (namedtests.NextTag),
 // counting the registry's ids (the ids engine's Registry); of an area
 // (namedtests.Area) it then claims what it prints through the ids engine's
