@@ -18624,17 +18624,7 @@ items:
     title: Land HEAD on an explicitly named trunk destination (#311)
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: bug
-    why: >
-      A linked worktree must be able to land its own commits on a named remote branch while local
-      main is checked out elsewhere. Keep plain pushes with a missing or differently named upstream
-      refused and give the caller a working explicit command.
-
-      The person's revised scope supersedes the earlier mismatch refusal: under trunk, a configured
-      upstream with a different branch name warns and lands the current HEAD on that upstream. No
-      upstream still refuses with runnable explicit --to recovery. --to selects a named destination
-      for HEAD through ordinary hooks and CI watch, never force; --ref and PR/item routing remain
-      unchanged.
     tags: [push]
