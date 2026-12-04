@@ -122,6 +122,8 @@ type scratchConfig struct {
 	scenarios         bool              // the config has the kind tests.scenario, reading features/
 	scenarioRoot      string            // tests.scenario.root, features when empty
 	smokeEveryFile    *bool             // tests.scenario.smoke.every_file
+	smokeConfig       string            // smoke mapping in place of the file form (smoke_tag_test.go)
+	scenarioWipTag    string            // the Gherkin kind's configured wip_tag
 	noTagPrefix       bool              // the kind written without tag_prefix
 	hooksBin          string            // hooks.bin
 	prePushRecord     bool              // hooks.pre_push's commands record that they ran
@@ -154,6 +156,7 @@ type moves struct {
 	exceptTypes []string
 	renames     [][2]string
 	code        []string
+	ignoredTags []string
 }
 
 // A kind of tests beside the scenario kind, behind a command adapter: its
@@ -205,6 +208,7 @@ func (s setting) written() string {
 
 func initializeScenario(sc *godog.ScenarioContext) {
 	w := &world{}
+	initializeSmokeTag(sc, w)
 	clock := timeScenario(sc)
 	defer clock.end(sc)
 	sc.Before(func(ctx context.Context, s *godog.Scenario) (context.Context, error) {
@@ -1045,6 +1049,9 @@ func (w *world) writeConfig() error {
 		if !w.config.noTagPrefix {
 			b.WriteString("    tag_prefix: \"@\"\n")
 		}
+		if w.config.scenarioWipTag != "" {
+			fmt.Fprintf(&b, "    wip_tag: %q\n", w.config.scenarioWipTag)
+		}
 		if a := w.config.adapter; a != nil {
 			fmt.Fprintf(&b, "    adapter: { command: %q, supports_at: %t }\n", w.adapterCommand(), a.supportsAt)
 		}
@@ -1067,7 +1074,9 @@ func (w *world) writeConfig() error {
 			fmt.Fprintf(&b, "      - { command: %q, as: smoke }\n", command)
 		}
 	}
-	if w.config.smoke || w.config.ciTests != "" {
+	if w.config.smokeConfig != "" {
+		fmt.Fprintf(&b, "    smoke: %s\n", w.config.smokeConfig)
+	} else if w.config.smoke || w.config.ciTests != "" {
 		b.WriteString("    smoke:\n      file: features/smoke.yaml\n")
 		if w.config.smokeEveryFile != nil {
 			fmt.Fprintf(&b, "      every_file: %t\n", *w.config.smokeEveryFile)
@@ -1087,6 +1096,9 @@ func (w *world) writeConfig() error {
 		}
 		fmt.Fprintf(&b, "      - name: %s\n        builtin: moves\n        except_types: [%s]\n",
 			name, strings.Join(m.exceptTypes, ", "))
+		if m.ignoredTags != nil {
+			fmt.Fprintf(&b, "        ignored_tags: [%s]\n", strings.Join(yamlQuoted(m.ignoredTags), ", "))
+		}
 		if len(m.code) > 0 {
 			fmt.Fprintf(&b, "        code: [%s]\n", strings.Join(yamlQuoted(m.code), ", "))
 		}
@@ -2342,6 +2354,10 @@ func (w *world) configSetsYAML(key, value string) error {
 // two live scenarios, @ID-A-01 and @ID-A-02, and a smoke set of the second, so
 // a push's run selects the smoke set and what a check adds to it.
 func (w *world) ciStepsRunTests(kind string) error {
+	if w.scenarioFiles == nil {
+		w.scenarioFiles = map[string]string{}
+	}
+	w.scenarioFiles["@ID-A-01"], w.scenarioFiles["@ID-A-02"] = "a.feature", "a.feature"
 	feature := "Feature: A\n\n  @ID-A-01\n  Scenario: One\n    When one runs\n\n" +
 		"  @ID-A-02\n  Scenario: Two\n    When two runs\n"
 	if err := w.write("features/a.feature", feature); err != nil {
