@@ -103,6 +103,12 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the remote has no branch "([^"]*)"$`, w.remoteHasNoBranch)
 	sc.Step(`^the clone has a linked worktree on the new branch "([^"]*)", where itos runs$`, w.cloneLinkedWorktree)
 	sc.Step(`^the clone's branch "([^"]*)" has no upstream$`, w.cloneBranchHasNoUpstream)
+	sc.Step(`^the remote's ref "([^"]*)" equals the clone's ref "([^"]*)"$`, func(remote, local string) error {
+		return w.refsEqual(w.remote(), remote, local)
+	})
+	sc.Step(`^the clone's ref "([^"]*)" equals its ref "([^"]*)"$`, func(actual, expected string) error {
+		return w.refsEqual(w.dir, actual, expected)
+	})
 	sc.Step(`^the remote's HEAD names its new branch "([^"]*)", made at its main's head$`, w.remoteHeadNamesNewBranch)
 	sc.Step(`^none of hooks\.pre_push's commands ran$`, func() error {
 		if _, err := os.Stat(w.prePushRecord()); err == nil {
@@ -396,6 +402,14 @@ func (w *world) refIn(dir, ref string) string {
 	cmd.Env = w.env()
 	out, _ := cmd.Output()
 	return strings.TrimSpace(string(out))
+}
+
+func (w *world) refsEqual(dir, actual, expected string) error {
+	got, want := w.refIn(dir, actual), w.refIn(w.dir, expected)
+	if got == "" || want == "" || got != want {
+		return fmt.Errorf("%s in %s is %q, not the clone's %s at %q\n%s", actual, dir, got, expected, want, w.report())
+	}
+	return nil
 }
 
 // The remote has the tag, the clone's own tag object (slice 131): the one
