@@ -11279,8 +11279,8 @@ items:
   - id: slice-228
     title: Select the Gherkin smoke scenarios by a tag in each feature file (#103)
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: slice
     why: >
