@@ -66,6 +66,9 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the remote has the tag "([^"]*)"$`, w.remoteHasTag)
 	sc.Step(`^the remote does not have the tag "([^"]*)"$`, w.remoteLacksTag)
 	sc.Step(`^the remote has the branch "([^"]*)" with "([^"]*)"$`, w.remoteBranchHas)
+	sc.Step(`^the remote has the branch "([^"]*)" at its HEAD$`, func(branch string) error {
+		return w.gitIn(w.remote(), "branch", branch, "HEAD")
+	})
 	sc.Step(`^the clone's "([^"]*)" has an uncommitted change$`, w.uncommittedChange)
 	sc.Step(`^the clone's "([^"]*)" still has its uncommitted change$`, w.stillUncommitted)
 	sc.Step(`^the remote's branch ends with "([^"]*)" then "([^"]*)", with no merge commit$`, w.remoteEndsWith)
