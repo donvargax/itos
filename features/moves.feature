@@ -247,6 +247,87 @@ Feature: Live scenarios only move, by a rule itos ships
     Then itos exits with code 1
     And its output says "turns the live scenario ID-A-01 wip"
 
+  # Slice 228, issue #307: ignored_tags belongs to the moves comparison
+  # alone. A run-selection tag may change without changing the scenario's
+  # identity, liveness, name or steps; unlisted tag tokens stay compared.
+  @ID-MOVES-20 @slice-228 @wip
+  Scenario: A test commit may add an explicitly ignored tag to a live scenario
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is staged with the tag "@smoke"
+    When the commit-msg hook checks the message:
+      """
+      test: choose the smoke scenario
+
+      Task: T-001
+      """
+    Then itos exits with code 0
+
+  @ID-MOVES-21 @slice-228 @wip
+  Scenario: A test commit may remove an explicitly ignored tag from a live scenario
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is committed with the tag "@smoke"
+    And the scenario "@ID-A-01" is staged without the tag "@smoke"
+    When the commit-msg hook checks the message:
+      """
+      test: leave the smoke set
+
+      Task: T-001
+      """
+    Then itos exits with code 0
+
+  @ID-MOVES-22 @slice-228 @guard @wip
+  Scenario: An ignored tag does not allow adding a different tag with the same prefix
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is staged with the tag "@smoke-extra"
+    When the commit-msg hook checks the message:
+      """
+      test: add another run tag
+
+      Task: T-001
+      """
+    Then itos exits with code 1
+    And its output says "changes the live scenario ID-A-01"
+
+  @ID-MOVES-23 @slice-228 @wip
+  Scenario: verify accepts adding an ignored tag in a test commit
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is staged with the tag "@smoke"
+    And the commit "test: choose the smoke scenario" naming the task "T-001" on top of it
+    When itos verifies the commits after the first
+    Then itos exits with code 0
+
+  @ID-MOVES-24 @slice-228 @wip
+  Scenario: verify accepts removing an ignored tag in a test commit
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is committed with the tag "@smoke"
+    And the scenario "@ID-A-01" is staged without the tag "@smoke"
+    And the commit "test: leave the smoke set" naming the task "T-001" on top of it
+    When itos verifies the commits after the first
+    Then itos exits with code 0
+
+  @ID-MOVES-25 @slice-228 @guard @wip
+  Scenario: Ignoring a run tag does not hide a change to the scenario's steps
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is staged with the tag "@smoke"
+    And a change to the steps of the scenario "@ID-A-01" is staged
+    When the commit-msg hook checks the message:
+      """
+      test: choose smoke and change its steps
+
+      Task: T-001
+      """
+    Then itos exits with code 1
+    And its output says "changes the live scenario ID-A-01"
+
+  @ID-MOVES-26 @slice-228 @guard @wip
+  Scenario: verify refuses an unlisted tag change in a test commit
+    Given the moves rule's ignored_tags is "@smoke"
+    And the scenario "@ID-A-01" is staged with the tag "@smoke-extra"
+    And the commit "test: add another run tag" naming the task "T-001" on top of it
+    When itos verifies the commits after the first
+    Then itos exits with code 1
+    And its output says "changes the live scenario ID-A-01"
+
   @ID-MOVES-18 @bug-108
   Scenario: A type except_types names may turn a live scenario wip
     Given the scenario "@ID-A-01" is staged wip
