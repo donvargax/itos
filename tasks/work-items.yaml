@@ -18610,3 +18610,17 @@ items:
       A repository can afford a fixed wait for review. Restarting --ready currently restarts one
       wait or asks again. Let the repository opt into a deadline measured from the request for this
       head, while still judging reviews, threads and CI.
+
+  - id: bug-169
+    title: Refuse implicit pushes to a differently named branch (#303)
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: bug
+    why: >
+      A new topic branch can fast-forward origin/main when its upstream is missing or points there
+      under another name. Refuse an ambiguous trunk destination and name the explicit push command.
+      Verify the remote refs in both reported cases and when the user explicitly names main. Done
+      when: go test ./features -count=1 -scenarios='^@issue-303$'
+    tags: [push]
