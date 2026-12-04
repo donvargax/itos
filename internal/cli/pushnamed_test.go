@@ -188,9 +188,8 @@ func TestPushNamedGitThatCannotStart(t *testing.T) {
 
 // The routine's own edges: a branch with no commit is nothing to push; with
 // no upstream and no origin there is nowhere to push, exit 3; with no
-// upstream but an origin with no branch, HEAD goes to origin's branch of its
-// name; and once it is there, and origin's HEAD names it, there is nothing to
-// push.
+// upstream but an origin, the implicit push refuses. An explicit push can
+// create main, and a matching upstream then permits the routine.
 func TestPushRoutineEdges(t *testing.T) {
 	gitConfigRepo(t, "version: 1\n")
 	standInHooks(t)
@@ -215,11 +214,16 @@ func TestPushRoutineEdges(t *testing.T) {
 		t.Errorf("no remote: exit %d\n%s", code, stderr)
 	}
 	sh(`git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/main && git remote add origin .git/origin.git`)
-	if code, stdout, stderr := run("push", "--no-wait"); code != 0 || !strings.HasPrefix(stdout, "Pushed ") ||
-		originRef(t, "refs/heads/main") != gitLine(t, "rev-parse", "HEAD") {
+	if code, stdout, stderr := run("push", "--no-wait"); code != ExitPolicy || stdout != "" || !strings.Contains(stderr, "itos push --ref main") ||
+		originRef(t, "refs/heads/main") != "" {
 		t.Errorf("no upstream, an origin: exit %d\n%s%s", code, stdout, stderr)
 	}
-	if code, stdout, stderr := run("push"); code != 0 || stdout != "Nothing to push: main is at origin/main.\nmain has no upstream, so itos push used origin/main; itos push --ref main pushes it to its own name.\n" {
+	if code, stdout, stderr := run("push", "--ref", "main"); code != 0 || !strings.HasPrefix(stdout, "Pushed ") ||
+		originRef(t, "refs/heads/main") != gitLine(t, "rev-parse", "HEAD") {
+		t.Errorf("explicit main: exit %d\n%s%s", code, stdout, stderr)
+	}
+	sh(`git branch --set-upstream-to=origin/main main`)
+	if code, stdout, stderr := run("push"); code != 0 || stdout != "Nothing to push: main is at origin/main.\n" {
 		t.Errorf("at origin: exit %d\n%s%s", code, stdout, stderr)
 	}
 }

@@ -13,10 +13,9 @@ Feature: push.mode pr, an item's work on its own branch merged by rebase, claims
   naming the key and both modes; config get push.mode prints trunk when the
   config leaves it out; the schema lists it (config.feature). Under trunk,
   with no config, or with a config that cannot be read, itos push is what it
-  was: it calls no gh and opens no pull request, and asks the remote's HEAD
-  only for a branch with no upstream, which goes to the remote's default
-  branch (bug-136, push.feature); an unreadable config under pr is a later
-  item.
+  trunk: it calls no gh and opens no pull request. A missing or differently
+  named upstream is refused before fetching or rebasing (bug-169,
+  push.feature); an unreadable config under pr is a later item.
 
   Under pr, itos push reads the config before it fetches. The remote is the
   branch's upstream's, else origin, as before. Main is the branch the
@@ -778,18 +777,15 @@ Feature: push.mode pr, an item's work on its own branch merged by rebase, claims
     And the remote has the branch "ci/windows" with "docs: try windows"
     And the recording gh was never called
 
-  # trunk is the default: with no push.mode, itos push is what it was and
-  # GitHub is never asked for a pull request, whatever the branch is called.
-  # A branch with no upstream goes to the remote's default branch under trunk
-  # (bug-136); this scenario's check is that gh is never called. Passes today
-  # and must keep passing.
-  @ID-PUSHMODE-15 @slice-174 @guard
-  Scenario: Without push.mode, a push from a branch named for an item calls no gh and opens no pull request
+  # Trunk does not use an item's name to supply a missing upstream.
+  @ID-PUSHMODE-15 @slice-174 @bug-169
+  Scenario: Without push.mode, an untracked branch named for an item refuses and calls no gh
     Given a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
     And the clone is on the new branch "slice-9"
     And the clone has the commit "feat: add the widget" touching "widget.md"
     When itos runs "push"
-    Then itos exits with code 0
+    Then itos exits with code 1
+    And its output says "itos push --ref slice-9"
     And the recording gh was never called
 
   # trunk, written out, is the counterpart of @ID-PUSHMODE-08: work pushed

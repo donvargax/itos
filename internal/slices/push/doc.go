@@ -25,16 +25,12 @@
 // pocket a change. ready refuses (exit 1) a rebase in progress, a conflict
 // left and tracked changes, untracked files being no reason to; then a
 // detached HEAD; with no upstream a missing origin exits 3. Under trunk a
-// branch with no upstream then goes to origin's default branch (bug 136,
-// trunkDefault): the one the remote's HEAD names, asked as pr asks for main
-// (git ls-remote --symref, defaultBranch), before anything is fetched, and
-// fetched, rebased onto and pushed to as an upstream is, whether or not the
-// remote has a branch of the local name; a remote with branches and no such
-// default is refused, exit 3 (no-default-branch), while one with no branch at
-// all keeps the branch's own name, which the push makes. Nothing is written to
-// git's config: each push asks the remote again, and noUpstreamNote adds the
-// report's line saying the branch has no upstream and that --ref pushes it to
-// its own name (dropped by -q, left out by --json). fetch runs git
+// branch with no upstream is refused, exit 1 (no-upstream), without asking
+// the remote for a destination. A differently named upstream is refused too
+// (upstream-mismatch), after PR/item routing but before fetching or rebasing.
+// Both name the explicit --ref command, which pushes a local branch to the
+// remote's branch of the same name, not HEAD to another branch (bug 169).
+// Nothing is written to git's config. fetch runs git
 // fetch --quiet --no-tags <remote> <ref> and takes FETCH_HEAD^{commit};
 // when it fails, git ls-remote --exit-code exiting 2 says the remote has no
 // such branch yet (a new branch: no rebase, the push creates it), and

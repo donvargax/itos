@@ -208,80 +208,37 @@ Feature: itos push, the pull-rebase-push routine as one command
     Then itos exits with code 0
     And the remote has the branch "ci/windows" with "docs: try windows"
 
-  # Bug 136 (was p1-push-no-upstream-worktree), met three times: Claude
-  # Code's isolation worktrees put each agent on a new branch,
-  # worktree-agent-<id>, with no upstream, and itos push pushed it to origin
-  # and the branch's own name, a stray remote branch in a repository that
-  # pushes only to main, so the agent's take never reached main; under
-  # Claude Code's Bash sandbox .git/config cannot be written, so the
-  # upstream cannot be set by hand either. Under trunk (push.mode trunk, no
-  # push.mode, no config, or a config that cannot be read, as slice 174
-  # counts it), a branch with no upstream (branch.<name>.remote or .merge
-  # unset) goes to origin's default branch: the branch origin's HEAD names,
-  # asked of the remote as slice 174 finds main (git ls-remote --symref
-  # origin HEAD), after the no-remote check and before the fetch. It is
-  # fetched and rebased onto as an upstream is, and every line naming the
-  # upstream names it: Pushed <sha> to origin/main. One more line of the
-  # push's report says that the branch has no upstream and that itos push
-  # --ref <branch> pushes it to its own name; it goes where the push's
-  # other report lines go (run.go): on stdout beside the Pushed line, on
-  # stderr with a refusal (a rebase that stops), dropped by -q on a success,
-  # and left out by --json, whose remote and branch are origin and the
-  # default branch, no new key. itos push writes no upstream: each push
-  # asks the remote again, so it works where git config cannot be written.
-  # Unchanged: a branch with an upstream; push.mode pr, where an item's
-  # branch goes to its own name whatever its upstream says (slice 174);
-  # --tag and --ref, which ask for no default branch; and a remote with no
-  # branch at all, whose first push makes the branch's own name, as the
-  # corpus's no-upstream case does.
-  #
-  # The words the fix changes: the help's upstream rule (command.go, "else
-  # origin and the branch's own name") becomes origin's default branch, the
-  # empty remote's own name beside it; exit 3's list gains a remote whose
-  # HEAD names no branch it has, and --json's outcomes no-default-branch,
-  # unless slice 174 has added them; the corpus header's "origin and the
-  # branch's own name when there is none" (tools/itos/conformance/push.yaml)
-  # and its no-upstream case's name say the same; and doc.go's paragraph on
-  # the fetch gains the ls-remote, its no-upstream refusal staying as it is.
-  # Unless slice 174 has already changed them, push-mode.feature's too: its
-  # header's promise that under trunk itos push is what it was "whatever the
-  # branch", and @ID-PUSHMODE-15's title, comment and remote-branch line,
-  # which say a branch named for an item with no upstream is pushed to its
-  # own name as before; under trunk it now goes to the default branch.
-  # Fails before the fix at the history step: today the commit goes to
-  # origin/worktree-agent-1 and main lacks it.
+  # Issue 303 reverses bug 136's unsafe default-branch routing. An untracked
+  # branch cannot choose a destination, even when the remote is ahead or has
+  # a branch of the same name. Explicit --ref remains available.
   @ID-PUSH-16 @bug-136
-  Scenario: A branch with no upstream is rebased onto the remote's default branch and pushed to it, making no branch of its name
+  Scenario: A branch with no upstream refuses without rebasing onto the remote's default branch
     Given the remote has gained the commit "chore: tidy the docs" touching "docs.md"
     And the clone is on the new branch "worktree-agent-1"
     And the clone has the commit "feat: add the widget" touching "widget.md"
     When itos runs "push"
-    Then itos exits with code 0
-    And the remote's branch ends with "chore: tidy the docs" then "feat: add the widget", with no merge commit
+    Then itos exits with code 1
+    And the remote's branch ends with "chore: tidy the docs"
+    And the remote's branch does not have "feat: add the widget"
     And the remote has no branch "worktree-agent-1"
-    And its output names the remote branch's head as the commit pushed
     And its output says "itos push --ref worktree-agent-1"
 
   # The meeting itself: git worktree add -b with no start point makes the
   # branch at HEAD with no upstream, as Claude Code's isolation does. The
-  # push leaves the branch without one: it never writes git config, which
-  # the sandbox refuses. Fails before the fix at the main step.
+  # Refusal must leave the worktree's upstream unset.
   @ID-PUSH-17 @bug-136
-  Scenario: A push from a linked worktree's new branch lands on the remote's default branch and records no upstream
+  Scenario: A push from a linked worktree's new branch refuses and records no upstream
     Given the clone has a linked worktree on the new branch "worktree-agent-1", where itos runs
     And the clone has the commit "feat: add the widget" touching "widget.md"
     When itos runs "push --no-wait"
-    Then itos exits with code 0
-    And the remote's branch has "feat: add the widget"
+    Then itos exits with code 1
+    And the remote's branch does not have "feat: add the widget"
     And the remote has no branch "worktree-agent-1"
     And the clone's branch "worktree-agent-1" has no upstream
 
-  # --json is the contract (ADR-0035): branch is where the commit went, the
-  # default branch, not the local branch's name. push.mode trunk written out
-  # is the same as none. Fails before the fix at the branch step: today it
-  # is "worktree-agent-1".
+  # --json names the untracked local branch, not an inferred destination.
   @ID-PUSH-18 @bug-136
-  Scenario: Under push.mode trunk, push --json from a branch with no upstream names the default branch it pushed to
+  Scenario: Under push.mode trunk, push --json from a branch with no upstream reports refusal and the local name
     Given the config, committed and pushed to the remote's main, adds the YAML:
       """
       push:
@@ -290,55 +247,113 @@ Feature: itos push, the pull-rebase-push routine as one command
     And the clone is on the new branch "worktree-agent-1"
     And the clone has the commit "feat: add the widget" touching "widget.md"
     When itos runs "push --json"
-    Then itos exits with code 0
-    And its JSON's "outcome" is "pushed"
+    Then itos exits with code 1
+    And its JSON's "outcome" is "no-upstream"
     And its JSON's "remote" is "origin"
-    And its JSON's "branch" is "main"
+    And its JSON's "branch" is "worktree-agent-1"
 
-  # The default branch is asked of the remote, never guessed as main. Fails
-  # before the fix at the develop step: today develop does not get the
-  # commit.
+  # A different default branch is no more an implicit destination than main.
   @ID-PUSH-19 @bug-136
-  Scenario: A branch with no upstream goes to the branch the remote's HEAD names, whatever its name
+  Scenario: A branch with no upstream refuses even when the remote's default is not main
     Given the remote's HEAD names its new branch "develop", made at its main's head
     And the clone is on the new branch "worktree-agent-1"
     And the clone has the commit "feat: add the widget" touching "widget.md"
     When itos runs "push"
-    Then itos exits with code 0
-    And the remote has the branch "develop" with "feat: add the widget"
+    Then itos exits with code 1
+    And its output says "no upstream"
     And the remote's branch does not have "feat: add the widget"
     And the remote has no branch "worktree-agent-1"
 
-  # A remote with branches whose HEAD names none of them gives no default
-  # branch, and falling back to the branch's own name is the bug: refused
-  # before anything is fetched or pushed, exit 3, as slice 174 refuses it
-  # under pr. Fails before the fix at the exit code: today the branch is
-  # pushed, exit 0.
+  # Issue 303: main is an ancestor of the topic, so the unsafe destination
+  # succeeds as a fast-forward rather than failing for unrelated history.
+  # The linked worktree has no upstream; neither it nor main may move on refusal.
+  @ID-PUSH-24 @bug-169 @issue-303
+  Scenario: An untracked worktree branch refuses an implicit trunk push and names its explicit push
+    Given the clone has the annotated tag "before-main" on its HEAD
+    And the clone has a linked worktree on the new branch "plan/demo", where itos runs
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And its output says "plan/demo"
+    And its output says "no upstream"
+    And its output says "itos push --ref plan/demo"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
+    And the clone's branch "plan/demo" has no upstream
+    And the remote has no branch "plan/demo"
+    When itos runs "push --ref plan/demo"
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/plan/demo" equals the clone's ref "refs/tags/before-topic^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+
+  @ID-PUSH-25 @bug-169 @issue-303
+  Scenario: A trunk branch tracking a differently named upstream refuses before changing either branch
+    Given the clone has the annotated tag "before-main" on its HEAD
+    And the clone is on the new branch "plan/demo"
+    And the clone's git config says "branch.plan/demo.remote" is "origin"
+    And the clone's git config says "branch.plan/demo.merge" is "refs/heads/main"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And its output says "plan/demo"
+    And its output says "origin/main"
+    And its output says "itos push --ref plan/demo"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-main^{}"
+    And the remote has no branch "plan/demo"
+    When itos runs "push --ref plan/demo"
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/plan/demo" equals the clone's ref "refs/tags/before-topic^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+
+  # --ref main names the local main, never HEAD:main. The two local heads
+  # differ, and both can fast-forward the remote's main before the first push.
+  @ID-PUSH-26 @bug-169 @issue-303
+  Scenario: After implicit refusal an explicit main push sends local main rather than the topic HEAD
+    Given the clone has the annotated tag "before-remote-main" on its HEAD
+    And the clone has the commit "docs: change main" touching "main.md"
+    And the clone has the annotated tag "before-local-main" on its HEAD
+    And the clone is on the new branch "plan/demo"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-remote-main^{}"
+    And the clone's ref "refs/heads/main" equals its ref "refs/tags/before-local-main^{}"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    When itos runs "push --ref main"
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-local-main^{}"
+    And the remote's branch does not have "feat: add the widget"
+    And the clone's ref "refs/heads/plan/demo" equals its ref "refs/tags/before-topic^{}"
+    And the remote has no branch "plan/demo"
+
+  # Trunk refusal does not need a remote default branch to diagnose.
   @ID-PUSH-20 @bug-136
-  Scenario: A branch with no upstream and a remote whose HEAD names no branch it has is refused, exit 3
+  Scenario: A branch with no upstream refuses before considering the remote's broken HEAD
     Given the remote's HEAD names the branch "trunk", which it does not have
     And the clone is on the new branch "worktree-agent-1"
     And the clone has the commit "feat: add the widget" touching "widget.md"
     When itos runs "push --json"
-    Then itos exits with code 3
-    And its JSON's "outcome" is "no-default-branch"
+    Then itos exits with code 1
+    And its JSON's "outcome" is "no-upstream"
     And the remote has no branch "worktree-agent-1"
 
-  # What the bug left behind: a stray branch of the local branch's name on
-  # the remote. With no upstream the push still goes to the default branch,
-  # never to the stray one, so one stray push does not draw the next. Fails
-  # before the fix at the first main step: today both commits go to the
-  # stray branch.
+  # A remote branch of the same name does not supply a missing upstream.
   @ID-PUSH-21 @bug-136
-  Scenario: A branch with no upstream goes to the default branch though the remote has a branch of its name
+  Scenario: A branch with no upstream refuses though the remote has a branch of its name
     Given the clone is on the new branch "worktree-agent-1"
     And the clone has the commit "feat: add the widget" touching "widget.md"
     And git pushes HEAD to the remote's new branch "worktree-agent-1"
     And the clone has the commit "test: cover the widget" touching "widget-test.md"
     When itos runs "push"
-    Then itos exits with code 0
-    And the remote's branch has "feat: add the widget"
-    And the remote's branch has "test: cover the widget"
+    Then itos exits with code 1
+    And the remote's branch does not have "feat: add the widget"
+    And the remote's branch does not have "test: cover the widget"
 
   # The fix is for a branch with no upstream alone: one whose upstream is
   # its own name on the remote goes there, not to the default branch.
@@ -366,3 +381,27 @@ Feature: itos push, the pull-rebase-push routine as one command
     Then itos exits with code 0
     And the remote has the branch "worktree-agent-1" with "feat: add the widget"
     And the remote's branch does not have "feat: add the widget"
+
+  # The printed command must survive real shell parsing, not just argv
+  # splitting. An unset merge value and a main upstream exercise both refusals.
+  @ID-PUSH-27 @bug-169 @issue-303
+  Scenario Outline: A refusal prints a runnable recovery command for a branch needing shell quotes
+    Given the clone has the annotated tag "before-main" on its HEAD
+    And the clone is on the new branch "release(v2)"
+    And the clone's git config says "branch.release(v2).remote" is "origin"
+    And the clone's git config says "branch.release(v2).merge" is "<merge>"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And the clone has the annotated tag "before-topic" on its HEAD
+    When itos runs "push"
+    Then itos exits with code 1
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    When the shell runs the printed push recovery command
+    Then itos exits with code 0
+    And the remote's ref "refs/heads/release(v2)" equals the clone's ref "refs/tags/before-topic^{}"
+    And the remote's ref "refs/heads/main" equals the clone's ref "refs/tags/before-main^{}"
+    And the clone's ref "refs/heads/release(v2)" equals its ref "refs/tags/before-topic^{}"
+
+    Examples:
+      | merge           |
+      |                 |
+      | refs/heads/main |

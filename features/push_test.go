@@ -88,6 +88,7 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^hooks\.pre_push's commands record that they ran$`, w.recordingPrePush)
 	sc.Step(`^hooks\.pre_push's command commits "([^"]*)" touching "([^"]*)" in the clone$`, w.committingPrePush)
 	sc.Step(`^its output names the remote branch's head as the commit pushed$`, w.outputNamesRemoteHead)
+	sc.Step(`^the shell runs the printed push recovery command$`, w.shellRunsPushRecovery)
 	sc.Step(`^git pushes HEAD to the remote's new branch "([^"]*)"$`, func(branch string) error {
 		return w.run(w.dir, git.Bin(runtime.GOOS), "push", "origin", "HEAD:refs/heads/"+branch)
 	})
@@ -103,6 +104,12 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the remote has no branch "([^"]*)"$`, w.remoteHasNoBranch)
 	sc.Step(`^the clone has a linked worktree on the new branch "([^"]*)", where itos runs$`, w.cloneLinkedWorktree)
 	sc.Step(`^the clone's branch "([^"]*)" has no upstream$`, w.cloneBranchHasNoUpstream)
+	sc.Step(`^the remote's ref "([^"]*)" equals the clone's ref "([^"]*)"$`, func(remote, local string) error {
+		return w.refsEqual(w.remote(), remote, local)
+	})
+	sc.Step(`^the clone's ref "([^"]*)" equals its ref "([^"]*)"$`, func(actual, expected string) error {
+		return w.refsEqual(w.dir, actual, expected)
+	})
 	sc.Step(`^the remote's HEAD names its new branch "([^"]*)", made at its main's head$`, w.remoteHeadNamesNewBranch)
 	sc.Step(`^none of hooks\.pre_push's commands ran$`, func() error {
 		if _, err := os.Stat(w.prePushRecord()); err == nil {
@@ -115,6 +122,23 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 
 // The file hooks.pre_push's commands write when they run.
 func (w *world) prePushRecord() string { return filepath.Join(w.support, "pre-push-ran") }
+
+func (w *world) shellRunsPushRecovery() error {
+	_, rest, found := strings.Cut(w.output(), "Run itos push --ref ")
+	argument, _, complete := strings.Cut(rest, " to push that local branch")
+	if !found || !complete {
+		return fmt.Errorf("no push recovery command in output\n%s", w.report())
+	}
+	command := "itos push --ref " + argument
+	script := filepath.Join(w.support, "push-recovery.sh")
+	text := "itos() { " + quote(filepath.ToSlash(w.bin)) + " \"$@\"; }\n" + command + "\n"
+	if err := os.WriteFile(script, []byte(text), 0o644); err != nil {
+		return err
+	}
+	w.lastCommand = command
+	w.markRun()
+	return w.run(w.dir, "sh", script)
+}
 
 // hooks.pre_push's per_base and whole each record that they ran, in the
 // clone's config, committed and pushed to the remote's main with the hook
@@ -396,6 +420,14 @@ func (w *world) refIn(dir, ref string) string {
 	cmd.Env = w.env()
 	out, _ := cmd.Output()
 	return strings.TrimSpace(string(out))
+}
+
+func (w *world) refsEqual(dir, actual, expected string) error {
+	got, want := w.refIn(dir, actual), w.refIn(w.dir, expected)
+	if got == "" || want == "" || got != want {
+		return fmt.Errorf("%s in %s is %q, not the clone's %s at %q\n%s", actual, dir, got, expected, want, w.report())
+	}
+	return nil
 }
 
 // The remote has the tag, the clone's own tag object (slice 131): the one

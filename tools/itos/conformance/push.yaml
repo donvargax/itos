@@ -2,8 +2,8 @@
 # command. Every argument but --no-wait, --tag and --ref is refused, a
 # forcing one saying why;
 # tracked files with uncommitted changes refuse it before anything is
-# fetched, untracked ones never; it rebases onto the upstream (origin's default
-# branch when there is none, the branch's own name when origin has no branch)
+# fetched, untracked ones never; it rebases onto a same-named upstream
+# and refuses a missing or differently named upstream without inferring main
 # whatever pull.rebase says, leaves a
 # rebase that stops for the person and pushes nothing; it pushes HEAD to the
 # upstream's branch alone, so a push refspec in the config sends nothing
@@ -103,7 +103,7 @@ cases:
       outcome: no-remote
       remote: origin
       branch: main
-  - name: with no upstream and an origin with no branch it pushes to origin's branch of the same name, untracked files no reason to refuse
+  - name: with no upstream and an empty origin it refuses without choosing a destination
     argv: [push, --json]
     git:
       - commit: "chore: start"
@@ -112,54 +112,76 @@ cases:
       - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git
     files:
       untracked.txt: "not committed\n"
-    exit: 0
+    exit: 1
     files_after:
-      .git/origin.git/refs/heads/main: "{{sha.head}}\n"
+      .git/origin.git/refs/heads/main: null
     json:
       schema: 1
-      ok: true
-      outcome: pushed
+      ok: false
+      outcome: no-upstream
       remote: origin
       branch: main
-      commit: '{{sha.head}}'
-  - name: with no upstream it pushes to origin's default branch, the one its HEAD names, making no branch of its name
+  - name: with no upstream it refuses instead of fast-forwarding origin's default branch
     argv: [push, --json]
     git:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
+        label: start
       - run: git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/trunk && git remote add origin .git/origin.git && git push -q origin main:trunk
       - branch: tidy
       - commit: "chore: more"
         files: { notes.md: "more\n" }
         label: head
-    exit: 0
+    exit: 1
     files_after:
-      .git/origin.git/refs/heads/trunk: "{{sha.head}}\n"
+      .git/origin.git/refs/heads/trunk: "{{sha.start}}\n"
       .git/origin.git/refs/heads/tidy: null
     git_config_after:
       branch.tidy.remote: null
       branch.tidy.merge: null
     json:
       schema: 1
-      ok: true
-      outcome: pushed
+      ok: false
+      outcome: no-upstream
       remote: origin
-      branch: trunk
-      commit: '{{sha.head}}'
-  - name: with no upstream and an origin whose HEAD names no branch it has it is refused, exit 3
+      branch: tidy
+  - name: with no upstream it refuses before consulting origin's broken HEAD
     argv: [push, --json]
     git:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
         label: head
       - run: git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/trunk && git remote add origin .git/origin.git && git push -q origin main
-    exit: 3
+    exit: 1
     files_after:
       .git/origin.git/refs/heads/main: "{{sha.head}}\n"
     json:
       schema: 1
       ok: false
-      outcome: no-default-branch
+      outcome: no-upstream
+      remote: origin
+      branch: main
+  - name: a differently named upstream is refused before it can fast-forward main
+    argv: [push, --json]
+    git:
+      - commit: "chore: start"
+        files: { README.md: "scratch\n" }
+        label: start
+      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git && git push -q origin main
+      - branch: tidy
+      - run: git config branch.tidy.remote origin && git config branch.tidy.merge refs/heads/main
+      - commit: "chore: more"
+        files: { notes.md: "more\n" }
+        label: head
+    exit: 1
+    files_after:
+      .git/origin.git/refs/heads/main: "{{sha.start}}\n"
+      .git/origin.git/refs/heads/tidy: null
+      .git/refs/heads/tidy: "{{sha.head}}\n"
+    json:
+      schema: 1
+      ok: false
+      outcome: upstream-mismatch
       remote: origin
       branch: main
   - name: push --tag pushes the tag alone, to origin's tag of its name, the branch left where it was
@@ -189,7 +211,7 @@ cases:
     git:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
-      - run: git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/main && git remote add origin .git/origin.git && git push -q origin main
+      - run: git init -q --bare .git/origin.git && git -C .git/origin.git symbolic-ref HEAD refs/heads/main && git remote add origin .git/origin.git && git push -q -u origin main
     exit: 0
     json: { schema: 1, ok: true, outcome: nothing-to-push, remote: origin, branch: main }
   - name: the remote's commits are fetched and the branch rebased onto them before the push, whatever pull.rebase says
@@ -252,7 +274,7 @@ cases:
     git:
       - commit: "chore: start"
         files: { README.md: "scratch\n" }
-      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git
+      - run: git init -q --bare .git/origin.git && git remote add origin .git/origin.git && git config branch.main.remote origin && git config branch.main.merge refs/heads/main
     files:
       .git/hooks/pre-push: { text: "#!/bin/sh\necho the hook says no >&2\nexit 1\n", executable: true }
     exit: 1
@@ -273,6 +295,7 @@ cases:
         label: head
       - run: >-
           git init -q --bare .git/origin.git && git remote add origin .git/origin.git &&
+          git config branch.main.remote origin && git config branch.main.merge refs/heads/main &&
           git config remote.origin.push 'refs/notes/*:refs/notes/*' &&
           git notes --ref=refs/notes/itos add -m 'Task: T-001' HEAD
     files:

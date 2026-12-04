@@ -818,10 +818,8 @@ func TestPushFromMainUnderPr(t *testing.T) {
 }
 
 // Trunk, the mode a config without push.mode has, and a config that cannot
-// be read push as they always did: from main, which asks the remote's HEAD
-// nothing, to its upstream's branch, or from a branch naming no item, which
-// has no upstream and goes to the remote's default branch (bug 136), calling
-// no gh.
+// be read push under trunk: main goes to its matching upstream, while an
+// untracked branch refuses. Neither asks gh.
 func TestPushIsTrunkUnlessTheConfigSaysPr(t *testing.T) {
 	for name, set := range map[string]func(*fake){
 		"trunk":       func(f *fake) { f.cfg = loadedWith(t, "version: 1\npush: { mode: trunk }\n", nil) },
@@ -839,6 +837,12 @@ func TestPushIsTrunkUnlessTheConfigSaysPr(t *testing.T) {
 					f.headErr = errors.New("main is not asked")
 				}
 				code, stdout, stderr, _ := call(t, f)
+				if branch != "main" {
+					if code != policy || len(f.pushed) != 0 || len(f.ghCalls) != 0 || !strings.Contains(stderr, "itos push --ref tidy") {
+						t.Errorf("exit %d, pushed %v\n%s%s", code, f.pushed, stdout, stderr)
+					}
+					return
+				}
 				if code != 0 || len(f.pushed) != 1 || !strings.HasSuffix(f.pushed[0][0], ":refs/heads/main") || len(f.ghCalls) != 0 ||
 					!strings.HasPrefix(stdout, "Pushed ") && !strings.Contains(stderr, "no CI run watched") {
 					t.Errorf("exit %d, pushed %v\n%s%s", code, f.pushed, stdout, stderr)
