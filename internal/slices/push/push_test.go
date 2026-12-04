@@ -368,7 +368,7 @@ func TestParse(t *testing.T) {
 		"--ref --no-wait":       "push --ref needs a branch's name",
 		"--ref +main":           "push never forces: +main is a forcing refspec; push --ref takes a branch's name",
 		"--tag v1:v2":           "push --tag takes a tag's name, not a refspec (v1:v2): it pushes to the remote's of the same name",
-		"--tag v1 origin":       "push takes no arguments but --no-wait, --ready, --onto-main, --tag <tag> and --ref <branch>: it pushes HEAD to the branch's upstream (origin)",
+		"--tag v1 origin":       "push takes no arguments but --no-wait, --ready, --onto-main, --to <branch>, --tag <tag> and --ref <branch>: it pushes HEAD to the branch's upstream (origin)",
 		"--ref=b --force":       "push never forces: --force would overwrite the remote's commits; itos push rebases onto them instead",
 		"--tag v1 --tag -":      "push --tag needs a tag's name",
 		"--no-verify":           "push refuses --no-verify: it skips the pre-push hook, and the checks it runs; push without it, and fix what the hook reports",
@@ -379,7 +379,7 @@ func TestParse(t *testing.T) {
 		"+main":                 "push never forces: +main is a forcing refspec; itos push rebases onto the remote's commits instead",
 		"--follow-tags":         "push takes no arguments",
 		"-n":                    "push takes no arguments",
-		"--no-wait --no-wait x": "push takes no arguments but --no-wait, --ready, --onto-main, --tag <tag> and --ref <branch>: it pushes HEAD to the branch's upstream (x)",
+		"--no-wait --no-wait x": "push takes no arguments but --no-wait, --ready, --onto-main, --to <branch>, --tag <tag> and --ref <branch>: it pushes HEAD to the branch's upstream (x)",
 	} {
 		_, err := Parse(strings.Fields(args), false, false, "")
 		var u out.UsageError
@@ -1048,30 +1048,21 @@ func TestPushWithNoUpstream(t *testing.T) {
 }
 
 func TestPushImplicitDestinationRefusal(t *testing.T) {
-	for _, mismatch := range []bool{false, true} {
-		for _, args := range [][]string{nil, {"-q"}, {"--json", "--no-wait"}} {
-			f := onNewBranch(t)
-			outcome, target := "no-upstream", "tidy"
-			if mismatch {
-				f.Tracking = map[string][2]string{"tidy": {"origin", "refs/heads/main"}}
-				outcome, target = "upstream-mismatch", "main"
+	for _, args := range [][]string{nil, {"-q"}, {"--json", "--no-wait"}} {
+		f := onNewBranch(t)
+		outcome, target := "no-upstream", "tidy"
+		f.fetchErr = errors.New("must not fetch")
+		code, stdout, stderr, _ := call(t, f, args...)
+		if code != policy || f.pushed != nil || f.origin() != up || f.head(t) != mine {
+			t.Errorf("%s %v: exit %d\n%s%s", outcome, args, code, stdout, stderr)
+		}
+		if len(args) > 1 {
+			if r := reported(t, stdout); r.Outcome != outcome || r.Branch != target || r.OK {
+				t.Errorf("--json: %s", stdout)
 			}
-			f.fetchErr = errors.New("must not fetch")
-			code, stdout, stderr, _ := call(t, f, args...)
-			if code != policy || f.pushed != nil || f.origin() != up || f.head(t) != mine {
-				t.Errorf("%s %v: exit %d\n%s%s", outcome, args, code, stdout, stderr)
-			}
-			if len(args) > 1 {
-				if r := reported(t, stdout); r.Outcome != outcome || r.Branch != target || r.OK {
-					t.Errorf("--json: %s", stdout)
-				}
-			} else {
-				if stdout != "" || !strings.Contains(stderr, "itos push --ref tidy") {
-					t.Errorf("refusal: %s%s", stdout, stderr)
-				}
-				if mismatch && !strings.Contains(stderr, "origin/main") {
-					t.Errorf("upstream missing from %q", stderr)
-				}
+		} else {
+			if stdout != "" || !strings.Contains(stderr, "itos push --to tidy") {
+				t.Errorf("refusal: %s%s", stdout, stderr)
 			}
 		}
 	}

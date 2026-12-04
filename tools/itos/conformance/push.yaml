@@ -1,9 +1,10 @@
 # itos push: the routine of pulling with a rebase and pushing, as one
-# command. Every argument but --no-wait, --tag and --ref is refused, a
+# command. Every argument but its declared flags is refused, a
 # forcing one saying why;
 # tracked files with uncommitted changes refuse it before anything is
-# fetched, untracked ones never; it rebases onto a same-named upstream
-# and refuses a missing or differently named upstream without inferring main
+# fetched, untracked ones never; it rebases onto the configured upstream,
+# warning when its name differs, and refuses a missing upstream without inferring main.
+# --to instead names the destination for HEAD on the ordinary remote,
 # whatever pull.rebase says, leaves a
 # rebase that stops for the person and pushes nothing; it pushes HEAD to the
 # upstream's branch alone, so a push refspec in the config sends nothing
@@ -65,6 +66,23 @@ cases:
     argv: [push, --ref, "HEAD:ci/windows"]
     exit: 2
     stderr_has: "HEAD:ci/windows"
+  - name: push --to needs a branch name
+    argv: [push, --to]
+    exit: 2
+    stderr_has: "push --to needs a branch's name"
+  - name: push --to cannot be combined with a local ref push
+    argv: [push, --to, main, --ref, topic]
+    exit: 2
+    stderr_has: "takes no --ready, --onto-main, --tag or --ref"
+  - name: push --to is refused under pr mode before routing
+    argv: [push, --to, main, --json]
+    git:
+      - commit: "chore: start"
+        files: { README.md: "scratch\n" }
+    files:
+      itos.yaml: "version: 1\npush: { mode: pr }\n"
+    exit: 1
+    json: { schema: 1, ok: false, outcome: to-under-pr }
   - name: push outside a git repository is a missing environment
     argv: [push]
     exit: 3
@@ -161,7 +179,7 @@ cases:
       outcome: no-upstream
       remote: origin
       branch: main
-  - name: a differently named upstream is refused before it can fast-forward main
+  - name: a differently named configured upstream receives HEAD with a warning
     argv: [push, --json]
     git:
       - commit: "chore: start"
@@ -173,17 +191,44 @@ cases:
       - commit: "chore: more"
         files: { notes.md: "more\n" }
         label: head
-    exit: 1
+    exit: 0
+    stderr_has: "Warning: local branch tidy tracks origin/main, whose branch name differs; pushing HEAD to origin/main."
     files_after:
-      .git/origin.git/refs/heads/main: "{{sha.start}}\n"
+      .git/origin.git/refs/heads/main: "{{sha.head}}\n"
       .git/origin.git/refs/heads/tidy: null
       .git/refs/heads/tidy: "{{sha.head}}\n"
     json:
       schema: 1
-      ok: false
-      outcome: upstream-mismatch
+      ok: true
+      outcome: pushed
       remote: origin
       branch: main
+      commit: "{{sha.head}}"
+  - name: push --to sends HEAD rather than the local branch of the destination's name
+    argv: [push, --to, main, --json]
+    git:
+      - commit: "chore: start"
+        files: { README.md: "scratch\n" }
+      - run: >-
+          git init -q --bare .git/origin.git && git remote add origin .git/origin.git &&
+          git push -q -u origin main && git branch topic
+      - commit: "docs: local main only"
+        files: { main.md: "main\n" }
+        label: localMain
+      - run: git checkout -q topic
+      - commit: "docs: topic only"
+        files: { topic.md: "topic\n" }
+        label: head
+    exit: 0
+    files_after:
+      .git/origin.git/refs/heads/main: "{{sha.head}}\n"
+      .git/origin.git/refs/heads/topic: null
+      .git/refs/heads/main: "{{sha.localMain}}\n"
+      .git/refs/heads/topic: "{{sha.head}}\n"
+    git_config_after:
+      branch.topic.remote: null
+      branch.topic.merge: null
+    json: { schema: 1, ok: true, outcome: pushed, remote: origin, branch: main, commit: "{{sha.head}}" }
   - name: push --tag pushes the tag alone, to origin's tag of its name, the branch left where it was
     argv: [push, --tag, v1, --json]
     git:

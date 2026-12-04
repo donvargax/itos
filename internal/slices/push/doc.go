@@ -7,7 +7,7 @@
 // the command line, its Query and Handler the application.
 //
 // Command (command.go) declares its name, help and flag spec. Parse refuses
-// every argument but --no-wait, --ready, --onto-main, --tag <tag> and
+// every argument but --no-wait, --ready, --onto-main, --to <branch>, --tag <tag> and
 // --ref <branch> (readPushArgs, pushName: a name, not an option or a
 // refspec): a force flag or a + refspec as push never forces, the lease
 // being the one itos takes itself on --onto-main, --no-verify
@@ -26,10 +26,18 @@
 // left and tracked changes, untracked files being no reason to; then a
 // detached HEAD; with no upstream a missing origin exits 3. Under trunk a
 // branch with no upstream is refused, exit 1 (no-upstream), without asking
-// the remote for a destination. A differently named upstream is refused too
-// (upstream-mismatch), after PR/item routing but before fetching or rebasing.
-// Both name the explicit --ref command, which pushes a local branch to the
-// remote's branch of the same name, not HEAD to another branch (bug 169).
+// the remote for a destination. Under pr a differently named upstream is
+// refused (upstream-mismatch), after PR/item routing but before fetching.
+// With no upstream the recovery names --to with the current branch's name.
+// Under trunk a differently named configured upstream is followed, with a
+// warning naming source and destination (bug 170). --to chooses a destination
+// for HEAD on the ordinary remote, bypassing the upstream's branch selection,
+// not the fetch, rebase, hooks or watch. Only HEAD is published, main is unchanged
+// when checked out in another worktree and no upstream is set. Ordinary rebase
+// settings, including rebase.updateRefs for unchecked-out branches, still apply.
+// It is refused under pr before fetching (to-under-pr),
+// and Parse refuses it beside --ready, --onto-main, --tag or --ref. Recovery
+// after a stopped explicit push keeps the shell-quoted --to destination (again).
 // Nothing is written to git's config. fetch runs git
 // fetch --quiet --no-tags <remote> <ref> and takes FETCH_HEAD^{commit};
 // when it fails, git ls-remote --exit-code exiting 2 says the remote has no

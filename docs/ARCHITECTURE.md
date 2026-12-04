@@ -77,6 +77,7 @@ What every command meets:
 ## Where to look
 
 - A command's help and flags: its slice's `Command` (`internal/declare`).
+- Push flags: `internal/slices/push/parse.go`.
 - What several commands share: `internal/engine/<name>`, its doc saying
   what.
 - Running a pinned release, the update notice: `internal/launch`; release

@@ -13,9 +13,9 @@ Feature: push.mode pr, an item's work on its own branch merged by rebase, claims
   naming the key and both modes; config get push.mode prints trunk when the
   config leaves it out; the schema lists it (config.feature). Under trunk,
   with no config, or with a config that cannot be read, itos push is what it
-  trunk: it calls no gh and opens no pull request. A missing or differently
-  named upstream is refused before fetching or rebasing (bug-169,
-  push.feature); an unreadable config under pr is a later item.
+  trunk: it calls no gh and opens no pull request. A missing upstream is
+  refused before fetching or rebasing; a differently named configured upstream
+  warns and receives HEAD (push.feature). An unreadable config under pr is a later item.
 
   Under pr, itos push reads the config before it fetches. The remote is the
   branch's upstream's, else origin, as before. Main is the branch the
@@ -785,7 +785,7 @@ Feature: push.mode pr, an item's work on its own branch merged by rebase, claims
     And the clone has the commit "feat: add the widget" touching "widget.md"
     When itos runs "push"
     Then itos exits with code 1
-    And its output says "itos push --ref slice-9"
+    And its output says "itos push --to slice-9"
     And the recording gh was never called
 
   # trunk, written out, is the counterpart of @ID-PUSHMODE-08: work pushed

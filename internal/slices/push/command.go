@@ -12,12 +12,14 @@ var Command = declare.Command{
 	Name: "push",
 	Rank: 100,
 	Lines: `  push [--no-wait] [--ready]       pull with a rebase, push HEAD; with ci.watch, wait for CI
+  push --to <branch> [--no-wait]   rebase and push HEAD to an explicit trunk destination
   push --onto-main [--no-wait]     bring an item's branch up to main, pushing it with a lease
   push [--tag <tag>]… [--ref <branch>]…
                                    push the tags and branches named, alone and atomically
 `,
 	Help: map[string]string{
 		"": `Usage: itos push [--no-wait] [--ready]
+       itos push --to <branch> [--no-wait]
        itos push --onto-main [--no-wait] [--ready]
        itos push [--tag <tag>]… [--ref <branch>]…
        itos push threads [--pr <n>]
@@ -25,8 +27,7 @@ var Command = declare.Command{
        itos push thread <id> --reply <text> [--resolve]
 
 The routine that ends a piece of work, after its commits: fetches the branch's
-upstream (branch.<name>.remote and branch.<name>.merge), whose branch name must
-match the local branch's, rebases the branch onto it with
+upstream (branch.<name>.remote and branch.<name>.merge), rebases the branch onto it with
 --no-autostash, so git's pull.rebase and rebase.autostash settings change
 nothing, checks that no rebase is in progress and no conflict is left, then
 pushes HEAD to the
@@ -45,21 +46,31 @@ set first, as itos commit sets it, so the rebase carries the notes. It forces
 nothing you pass: --force, -f, --force-with-lease or a + refspec is a usage
 error, as are --no-verify, which skips the pre-push hook, a core.hooksPath set
 by git -c, which moves the hooks, and any other argument but --no-wait,
---ready, --onto-main, --tag and --ref, and a push the remote or the hook
+--ready, --onto-main, --to, --tag and --ref, and a push the remote or the hook
 refuses is reported, not retried. The one rewrite is --onto-main's, of an
 item's own branch, below. No
 tag goes with HEAD, whatever push.followTags says: tags go with --tag alone.
 Nothing to push is success. -q is git's --quiet and leaves out the success
 lines.
 
-Under trunk, a branch with no upstream (a new branch of a linked worktree,
-say) is refused, exit 1, before fetching, rebasing or pushing. A differently
-named upstream is refused too, naming both branches. Run itos push --ref
-<branch> to push that local branch to the remote's branch of the same name;
-itos never infers main as the destination. To push main, check out local main
-with a matching upstream, or explicitly run itos push --ref main, which pushes
-local main, not HEAD, even from another branch. No upstream is written.
-The PR/item and registry routing below still chooses its stated destinations.
+Under trunk, plain push follows the configured upstream even when its branch
+name differs from the local branch's, warning on stderr with both names before
+fetching. A branch with no upstream (a new branch of a linked worktree, say)
+is refused, exit 1, before fetching, rebasing or pushing. Its recovery command
+names the current branch as an explicit destination; main is never inferred.
+itos push --to <branch> instead fetches that branch from the ordinary push
+remote (the current branch's upstream's remote, else origin), rebases the current
+branch onto it and pushes HEAD there through the same hooks and CI watch.
+It creates a destination the remote lacks and writes no upstream. Only HEAD
+is published; main is unchanged when checked out in another worktree. Ordinary
+rebase settings still apply, including rebase.updateRefs for unchecked-out
+local branches. The destination is a literal branch name, including a leading
+plus, not a refspec or a force request. After a stopped rebase, finish it and run the same
+--to command again. --to takes no --ready, --onto-main, --tag or --ref, and is
+refused under push.mode pr before fetching or pushing (exit 1, to-under-pr).
+--ref <branch> still pushes that local branch without rebasing, not HEAD:
+itos push --ref main sends local main even from another branch.
+The PR/item and registry routing below keeps its configured destinations.
 Where itos is set up (a config is there), it refuses before anything
 is fetched, exit 3, when git would run none of its checks: the git config
 declares no pre-push hook of itos's (run itos hook install once in the
@@ -326,7 +337,7 @@ the pre-push hook, which runs as for any push, judging the commits each tag
 and branch adds.
 
 Exit: 0 pushed, or nothing to push; 1 no upstream under trunk, a differently
-named upstream, refused before the pull, the rebase
+named upstream under pr, --to under pr, refused before the pull, the rebase
 stopped, the remote or the pre-push hook refused the push (a lease the remote
 moved from included), --onto-main outside push.mode pr or from main, a tag or a branch
 named that the clone does not have, a tag the remote has as another object,
@@ -335,7 +346,7 @@ a branch that names no item, and under push.pr.update merge a merge that
 conflicts or does not run, or --onto-main, and for --ready, an unresolved review thread or
 --ready where it has nothing to do, and for push threads and push thread,
 where they have nothing to do or a thread that is none of the repository's; 2 an argument (--onto-main beside --tag
-or --ref among them), or a core.hooksPath set by git -c; 3 no git repository, itos's pre-push hook that would not run, no
+or --ref, or --to beside --ready, --onto-main, --tag or --ref among them), or a core.hooksPath set by git -c; 3 no git repository, itos's pre-push hook that would not run, no
 upstream and no remote origin, a remote that is no repository or that git
 cannot find, a CI run not to be looked at, a remote whose HEAD
 names no branch it has under push.mode pr,
@@ -359,7 +370,7 @@ read from git's message; git's own exit code is never itos's.
         once the push is done, auto_merge whether this push turned on
         auto-merge, merged whether --ready found GitHub merged it), outcome one of pushed,
         nothing-to-push, uncommitted, rebase-in-progress, detached, no-remote,
-        no-upstream, upstream-mismatch,
+        no-upstream, upstream-mismatch (pr only), to-under-pr,
         no-such-ref, tag-exists, fetch-failed (reading the remote's tags or
         HEAD too), no-default-branch, rebase-stopped, rebase-failed,
         push-failed, and under push.mode pr work-on-main, not-item-branch,

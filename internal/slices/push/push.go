@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/donvargax/itos/v8/internal/config"
+	"github.com/donvargax/itos/v8/internal/draft"
 	"github.com/donvargax/itos/v8/internal/engine/ciwatch"
 	"github.com/donvargax/itos/v8/internal/engine/gitrun"
 	"github.com/donvargax/itos/v8/internal/kind"
@@ -33,6 +34,7 @@ type pushRun struct {
 	noWait         bool             // --no-wait: push and return, whatever ci.watch says
 	markReady      bool             // --ready: mark a draft pull request ready, wait for it, then turn on auto-merge (ready.go)
 	ontoMain       bool             // --onto-main: bring the item's branch up to main, pushing it with a lease when that rewrites it (pr.go)
+	to             string           // --to: keep the explicit HEAD destination in recovery commands
 	threads        bool             // push threads or push thread: nothing is pushed (threads.go)
 	watched        *ciwatch.Watched // the CI run waited for after the push, if one was
 	cfg            *config.Loaded   // the config, when push.mode is pr (prMode)
@@ -62,6 +64,9 @@ func (r pushRun) upstream() string { return r.remote + "/" + r.branch }
 func (r pushRun) again() string {
 	if r.ontoMain {
 		return "itos push --onto-main again"
+	}
+	if r.to != "" {
+		return "itos push --to " + draft.Quote(r.to) + " again"
 	}
 	return "itos push again"
 }

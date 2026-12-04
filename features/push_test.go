@@ -66,6 +66,9 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the remote has the tag "([^"]*)"$`, w.remoteHasTag)
 	sc.Step(`^the remote does not have the tag "([^"]*)"$`, w.remoteLacksTag)
 	sc.Step(`^the remote has the branch "([^"]*)" with "([^"]*)"$`, w.remoteBranchHas)
+	sc.Step(`^the remote has the branch "([^"]*)" at its HEAD$`, func(branch string) error {
+		return w.gitIn(w.remote(), "branch", branch, "HEAD")
+	})
 	sc.Step(`^the clone's "([^"]*)" has an uncommitted change$`, w.uncommittedChange)
 	sc.Step(`^the clone's "([^"]*)" still has its uncommitted change$`, w.stillUncommitted)
 	sc.Step(`^the remote's branch ends with "([^"]*)" then "([^"]*)", with no merge commit$`, w.remoteEndsWith)
@@ -86,6 +89,16 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 		return w.hookInstalled("pre-push", `"$@"`)
 	})
 	sc.Step(`^hooks\.pre_push's commands record that they ran$`, w.recordingPrePush)
+	sc.Step(`^hooks\.pre_push's commands ran$`, func() error {
+		text, err := os.ReadFile(w.prePushRecord())
+		if err != nil {
+			return fmt.Errorf("read pre-push record: %w\n%s", err, w.report())
+		}
+		if strings.TrimSpace(string(text)) == "" {
+			return fmt.Errorf("pre-push record is empty\n%s", w.report())
+		}
+		return nil
+	})
 	sc.Step(`^hooks\.pre_push's command commits "([^"]*)" touching "([^"]*)" in the clone$`, w.committingPrePush)
 	sc.Step(`^its output names the remote branch's head as the commit pushed$`, w.outputNamesRemoteHead)
 	sc.Step(`^the shell runs the printed push recovery command$`, w.shellRunsPushRecovery)
@@ -103,6 +116,7 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the real git exits with code (\d+)$`, w.gitExitsWith)
 	sc.Step(`^the remote has no branch "([^"]*)"$`, w.remoteHasNoBranch)
 	sc.Step(`^the clone has a linked worktree on the new branch "([^"]*)", where itos runs$`, w.cloneLinkedWorktree)
+	sc.Step(`^the clone has a linked worktree on the new branch "([^"]*)" at "([^"]*)", where itos runs$`, w.cloneLinkedWorktreeAt)
 	sc.Step(`^the clone's branch "([^"]*)" has no upstream$`, w.cloneBranchHasNoUpstream)
 	sc.Step(`^the remote's ref "([^"]*)" equals the clone's ref "([^"]*)"$`, func(remote, local string) error {
 		return w.refsEqual(w.remote(), remote, local)
@@ -124,12 +138,11 @@ func initializePushSteps(sc *godog.ScenarioContext, w *world) {
 func (w *world) prePushRecord() string { return filepath.Join(w.support, "pre-push-ran") }
 
 func (w *world) shellRunsPushRecovery() error {
-	_, rest, found := strings.Cut(w.output(), "Run itos push --ref ")
-	argument, _, complete := strings.Cut(rest, " to push that local branch")
-	if !found || !complete {
+	_, rest, found := strings.Cut(w.output(), "Run ")
+	command, _, complete := strings.Cut(rest, " to push ")
+	if !found || !complete || !strings.HasPrefix(command, "itos push ") {
 		return fmt.Errorf("no push recovery command in output\n%s", w.report())
 	}
-	command := "itos push --ref " + argument
 	script := filepath.Join(w.support, "push-recovery.sh")
 	text := "itos() { " + quote(filepath.ToSlash(w.bin)) + " \"$@\"; }\n" + command + "\n"
 	if err := os.WriteFile(script, []byte(text), 0o644); err != nil {
@@ -233,13 +246,17 @@ func (w *world) remoteHasNoBranch(branch string) error {
 // branch has no upstream. itos and every later step run in the worktree
 // (bug 136).
 func (w *world) cloneLinkedWorktree(branch string) error {
+	return w.cloneLinkedWorktreeAt(branch, "HEAD")
+}
+
+func (w *world) cloneLinkedWorktreeAt(branch, ref string) error {
 	moved := filepath.Join(w.support, "clone")
 	if err := os.Rename(w.dir, moved); err != nil {
 		return err
 	}
 	w.dir = moved
 	worktree := filepath.Join(w.support, "worktree")
-	if err := w.git("worktree", "add", "-q", "-b", branch, worktree); err != nil {
+	if err := w.git("worktree", "add", "-q", "-b", branch, worktree, ref); err != nil {
 		return err
 	}
 	w.dir = worktree
