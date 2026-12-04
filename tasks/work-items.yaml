@@ -18615,12 +18615,7 @@ items:
     title: Refuse implicit pushes to a differently named branch (#303)
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: bug
-    why: >
-      A new topic branch can fast-forward origin/main when its upstream is missing or points there
-      under another name. Refuse an ambiguous trunk destination and name the explicit push command.
-      Verify the remote refs in both reported cases and when the user explicitly names main. Done
-      when: go test ./features -count=1 -scenarios='^@issue-303$'
     tags: [push]
