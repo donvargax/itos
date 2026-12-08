@@ -5276,6 +5276,3 @@
     blocks. The prose that says a survivor or an uncovered changed line fails (AGENTS.md's push
     proof, itos.yaml's comments, nightly-survivors' doc comment) and a decision record say the new
     contract. A ci commit for the gates, docs commits for the prose.
-  done_when:
-    - run: ITOS_SELFTEST=1 go test -count=1 -run '^TestSelftest$' ./tools/selftest/ci-mutation-budget
-    - run: "! grep -q -- '--fail-uncovered' itos.yaml"

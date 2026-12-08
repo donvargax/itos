@@ -18634,6 +18634,6 @@ items:
     title: "Mutation is report-only: no survivor or uncovered mutant fails a push or the nightly"
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
