@@ -101,9 +101,9 @@ is reported by CI if it is in the smoke set, else by the nightly.
 Other people and sessions push to `main` too; expect the remote to have moved.
 
 **The push proof** is CI's (ADR-0057): no local mutation runs. Each push
-judges one mutation site of the changed functions and the coverage of the
-lines added or changed (q-57). A survivor, or an uncovered changed line, is
-real: kill it with a test, or show the mutant equivalent and except it.
+judges one mutation site of the changed functions, and reports only (T-342):
+a survivor is a warning in the run and fails nothing, and no coverage of the
+changed lines is demanded. Any other failure of the run is still yours.
 
 This repository runs `push.mode: pr` with `push.pr.draft` (T-303,
 slice-179): an item's work reaches `main` through one pull request, a draft
@@ -172,7 +172,7 @@ Stage only your own files, by explicit path: untracked files you did not make ar
 - Report as P1 a test that cannot fail without the change (a `@guard` scenario passes before on
   purpose), passes for the wrong reason, or
   depends on the environment it runs in instead of setting it up.
-- Report as P1 an error check no run can reach: CI refuses a changed line no test covers.
+- Report as P1 an error check no run can reach: it is a dead branch.
 - Report as P2 help, a `doc.go` or a feature's description that says more or less than the code.
 - Check what the author could not run: Windows (renames over existing files, file locks, CRLF,
   path separators), macOS (`/var` behind `/private/var`), and the commit once pushed or in CI.

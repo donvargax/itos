@@ -99,9 +99,9 @@ role's template, so it speaks to you, the briefed agent:
 - **The neighbours:** before pushing, run `go test ./features -count=1
   -scenarios='^@(ID-AREA-|…)'` over the item's areas and those it touches
   (`features/README.md` names each file's area).
-- **Proof and handoff (q-57, ADR-0057):** CI judges one fresh mutant of a
-  push's changed functions and the coverage of its changed lines; a survivor
-  or an uncovered line needs a test. No by-hand push proof, `itos task`,
+- **Proof and handoff (ADR-0057):** CI judges one fresh mutant of a push's
+  changed functions and reports only (T-342): a survivor is a warning and
+  needs no repair. No by-hand push proof, `itos task`,
   golangci-lint or staticcheck: pre-push runs the linters, CI the rest; run a
   diagnostic only when it is the work. Finish as AGENTS.md's Finishing says:
   push the draft as you work; reviews run only when asked (ADR-0061): `itos review
@@ -109,8 +109,8 @@ role's template, so it speaks to you, the briefed agent:
   `itos push --ready` asks Codex for what a new head leaves behind; fix each thread's cause, never the check, resolve it, and run
   `itos push --ready` yourself. Never run `itos work done`:
   the coordinator closes the item on main after the merge (T-303, slice-179).
-- **What the push proof flags:** an error check after a call that already
-  returns that error is a dead branch, an uncovered line (T-281, T-282). A
+- **Dead branches and portable errors:** an error check after a call that
+  already returns that error is a dead branch (T-281, T-282). A
   test forcing a filesystem error uses one every OS reports alike (a NUL byte
   in a path, a folder for a file, a failing fake), never an OS's wording or
   path separators (T-225, T-227: Windows and macOS differ).
