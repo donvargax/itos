@@ -18633,7 +18633,7 @@ items:
   - id: T-342
     title: "Mutation is report-only: no survivor or uncovered mutant fails a push or the nightly"
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
