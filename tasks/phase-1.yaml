@@ -5255,3 +5255,27 @@
     which is intended; -floor stays. nightly-report is unchanged: it reads failed steps, and the
     survivors stay in the run's annotations and log. A comment beside the steps in itos.yaml names
     q-107 and that this goes after v9. A ci commit, gates only.
+
+- id: T-342
+  type: ci
+  title: "Mutation is report-only: no survivor or uncovered mutant fails a push or the nightly"
+  why: >
+    The person, 2026-11-30 ("let's switch it"): mutation testing keeps running and printing what it
+    finds, but no item, pull request, CI run or nightly fails on a surviving or uncovered mutant.
+    Why: in a 20-item sample of agent work, mutation repairs cost about 0.75M fresh tokens and each
+    found a weak assertion but no product bug, and red-first evidence already shows each new test
+    fails without its change. Reviewed after a few weeks of reports: if no survivor pointed at a
+    real defect, mutation is dropped. This widens T-341 (q-107) from the nightly to the push proof.
+    proof.code.check keeps its range, count and seed but runs through the existing
+    tools/bin/nightly-survivors and leaves out --fail-uncovered=lines; the nightly's changed-sites
+    step leaves out --fail-uncovered=lines too. A survivor is then a GitHub warning line per site
+    and exit 0; a run that fails for another reason (a failing baseline, a crash, a stale exception,
+    an interrupted run) still fails. No new program, no itos-cc flag.
+    tools/selftest/ci-mutation-budget follows the report-only contract: its expected commands, a
+    survivor alone passes the push plan as it passes the nightly's, and a failing provider still
+    blocks. The prose that says a survivor or an uncovered changed line fails (AGENTS.md's push
+    proof, itos.yaml's comments, nightly-survivors' doc comment) and a decision record say the new
+    contract. A ci commit for the gates, docs commits for the prose.
+  done_when:
+    - run: ITOS_SELFTEST=1 go test -count=1 -run '^TestSelftest$' ./tools/selftest/ci-mutation-budget
+    - run: "! grep -q -- '--fail-uncovered' itos.yaml"

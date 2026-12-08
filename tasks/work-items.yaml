@@ -18628,3 +18628,11 @@ items:
     depends_on: []
     kind: bug
     tags: [push]
+
+  - id: T-342
+    title: "Mutation is report-only: no survivor or uncovered mutant fails a push or the nightly"
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
