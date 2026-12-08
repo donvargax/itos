@@ -18636,3 +18636,20 @@ items:
     status: done
     depends_on: []
     kind: task
+
+  - id: p2-ready-requests-review
+    title: push --ready requests the review it waits on when none was requested for the head
+    phase: 2
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      T-342 (2026-12-07): the implementer ran itos push --ready without itos review request first,
+      and --ready waited 540 s (ready-still-waiting) for a Codex review nobody had asked for.
+      Reviewers are on request (push.pr.review_by), and AGENTS.md's Finishing steps do not name
+      review request. --ready knows which reviewer it waits on and whether a request exists for the
+      head, so it can make the request itself, or refuse at once naming itos review request, instead
+      of waiting out its budget.
+    refs: [internal/slices/push]
+    tags: [push, review]
