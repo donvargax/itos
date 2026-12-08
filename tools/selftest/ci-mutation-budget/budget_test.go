@@ -2,18 +2,18 @@
 // since T-143), proved through the real CI planner and driver: a push's code range runs
 // proof.code.check, one freshly judged mutation site of its changed Go functions, and a nightly
 // runs twenty over cmd and internal with a seed of its own and without strict coverage (q-54),
-// then up to sixty of the Go functions changed since the last green nightly, strictly covered on
-// their changed lines (ADR-0049, T-161), and neither plan runs any other mutation command. Each plan is this repository's own, whole,
+// then up to sixty of the Go functions changed since the last green nightly (ADR-0049, T-161),
+// and neither plan runs any other mutation command. Mutation is report-only (T-342): no command
+// asks for strict coverage. Each plan is this repository's own, whole,
 // with only the configured shell replaced in a scratch config, so the driver dispatches every
 // planned command to a fake that logs it (this test's own binary, TestMain), and nothing it names
-// (itos-cc, the features, CI's other steps) runs. A provider's refusal, and a provider that cannot
-// run, must still fail the run.
+// (itos-cc, the features, CI's other steps) runs. A provider that fails for another reason than a
+// survivor, and one that cannot run, must still fail the run.
 //
-// Both nightly commands run through tools/bin/nightly-survivors (T-341, q-107), so where a nightly
-// provider reports, the fake shell runs that program for real, by go run as the step does, around
-// a fake provider: survivors alone pass the plan with a warning for each, and any other rule fails
-// it, an uncovered line beside a survivor among them. A push's code proof does not run through it:
-// a survivor still fails a push.
+// All three commands run through tools/bin/nightly-survivors (T-341, T-342), so where a provider
+// reports, the fake shell runs that program for real, by go run as the step does, around a fake
+// provider: survivors alone pass a push's plan and the nightly's with a warning for each, and any
+// other rule fails it, a stale exception beside a survivor among them.
 //
 // The changed-sites step's base is read by tools/bin/nightly-base, which the fake shell never
 // runs, so the step as the plan dispatches it is also run by a real sh, with a fake gh first on
@@ -60,17 +60,16 @@ const (
 
 const survivor = `{"rule":"mutation.survived","message":"a mutant of ci.Run survived","fix":"test it"}`
 
-// reports are the reports a nightly provider prints, by CI_MUTATION_FAIL's value.
+// reports are the reports a provider prints, by CI_MUTATION_FAIL's value.
 var reports = map[string]string{
-	"survivor":  `{"schema":1,"ok":false,"problems":[` + survivor + `]}`,
-	"flaky":     `{"schema":1,"ok":false,"problems":[{"rule":"mutation.flaky","message":"a flaky mutant"}]}`,
-	"uncovered": `{"schema":1,"ok":false,"problems":[` + survivor + `,{"rule":"mutation.uncovered","message":"an uncovered line"}]}`,
+	"survivor": `{"schema":1,"ok":false,"problems":[` + survivor + `]}`,
+	"flaky":    `{"schema":1,"ok":false,"problems":[{"rule":"mutation.flaky","message":"a flaky mutant"}]}`,
+	"stale":    `{"schema":1,"ok":false,"problems":[` + survivor + `,{"rule":"mutation.exception-stale","message":"a stale exception"}]}`,
 }
 
 // TestMain is the fake shell when the driver starts this binary as one: it answers every
-// command with exit 0, except a mutation command while CI_MUTATION_FAIL is set: "refuse" prints
-// itos-cc's refusal of a survivor and exits 1, a number exits with it, and the name of a report
-// runs tools/bin/nightly-survivors around a fake provider that prints it.
+// command with exit 0, except a mutation command while CI_MUTATION_FAIL is set: a number exits
+// with it, and the name of a report runs tools/bin/nightly-survivors around a fake provider that prints it.
 func TestMain(m *testing.M) {
 	if report := os.Getenv(envReport); report != "" {
 		os.Stdout.WriteString(report)
@@ -101,10 +100,6 @@ func TestMain(m *testing.M) {
 	f.Close()
 	fail := os.Getenv(envFail)
 	if fail != "" && strings.Contains(command, "itos-cc mutation") && strings.Contains(command, os.Getenv(envFailOnly)) {
-		if fail == "refuse" {
-			os.Stdout.WriteString(`{"schema":1,"ok":false,"problems":[{"rule":"mutation.survived","message":"a mutant of ci.Run survived","fix":"test it"}]}`)
-			os.Exit(1)
-		}
 		if report, ok := reports[fail]; ok {
 			os.Exit(wrapper(report))
 		}
@@ -114,7 +109,7 @@ func TestMain(m *testing.M) {
 	os.Exit(0)
 }
 
-// wrapper runs the nightly's wrapper as its steps do around a fake provider printing report, and
+// wrapper runs the survivors' wrapper as the steps do around a fake provider printing report, and
 // gives its exit code.
 func wrapper(report string) int {
 	self, err := os.Executable()
@@ -258,15 +253,14 @@ func TestSelftest(t *testing.T) {
 		"commit-tree", tree, "-p", "HEAD", "-m", "ci: mutation budget self-test range")
 	from := git("", "rev-parse", "HEAD")
 
-	expectedPush := "tools/bin/pinned itos-cc mutation run --count 1 --since " + from + " --seed " + from + " --fail-uncovered=lines --json cmd internal"
+	expectedPush := "go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --count 1 --since " + from + " --seed " + from + " --json cmd internal"
 	const expectedNightly = `go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --count 20 --seed "${GITHUB_RUN_ID:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" --json cmd internal`
 	// The changed sites' floor: T-191's head, which judged the slices refactor's last batch (T-280).
 	const floor = "a9de53f62e7b6755a91f47d2780bdc2a827b94e4"
-	const expectedChanged = `base=$(go run ./tools/bin/nightly-base -floor ` + floor + `) && go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --since "$base" --count 60 --seed "${GITHUB_RUN_ID:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" --fail-uncovered=lines --json cmd internal`
+	const expectedChanged = `base=$(go run ./tools/bin/nightly-base -floor ` + floor + `) && go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --since "$base" --count 60 --seed "${GITHUB_RUN_ID:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" --json cmd internal`
 
 	// A push: one fresh mutant of the range's changed Go functions, drawn by the range's start
-	// (T-159), strict coverage of its changed lines (q-57), cmd and internal, and no other
-	// mutation command.
+	// (T-159), cmd and internal, and no other mutation command.
 	t.Run("a push runs exactly the code proof", func(t *testing.T) {
 		code, a, mutations := invocation(t, "", "ci", "run", from, to, "--json")
 		if code != 0 || !a.OK {
@@ -278,8 +272,7 @@ func TestSelftest(t *testing.T) {
 	})
 
 	// A nightly: twenty fresh mutants over cmd and internal, seeded by the run, not HEAD, with no
-	// range, no strict coverage (q-54: with no range it judges every function), and no other
-	// mutation command over the whole tree: the only other is the changed sites' below.
+	// range, and no other mutation command over the whole tree: the only other is the changed sites' below.
 	t.Run("the nightly runs exactly twenty mutants with a seed of its own", func(t *testing.T) {
 		code, a, mutations := invocation(t, "", "ci", "run", "--nightly", "--json")
 		if code != 0 || !a.OK {
@@ -292,7 +285,7 @@ func TestSelftest(t *testing.T) {
 	})
 
 	// And then sixty fresh mutants of the functions changed since the last green nightly, seeded
-	// as the twenty are, strictly covered on their changed lines (T-161), after the twenty: the
+	// as the twenty are (T-161), after the twenty: the
 	// nightly's two mutation commands, in that order, and no other. They are the last two commands
 	// it runs (T-185), so a runner that shuts down during them costs only them.
 	t.Run("the nightly judges sixty sites changed since the last green nightly", func(t *testing.T) {
@@ -341,7 +334,7 @@ func TestSelftest(t *testing.T) {
 		return r, args
 	}
 	providerArgs := func(base string) []string {
-		return []string{"mutation", "run", "--since", base, "--count", "60", "--seed", "4321", "--fail-uncovered=lines", "--json", "cmd", "internal"}
+		return []string{"mutation", "run", "--since", base, "--count", "60", "--seed", "4321", "--json", "cmd", "internal"}
 	}
 	t.Run("the changed sites' base is the last green nightly's head commit", func(t *testing.T) {
 		green := git("", "rev-parse", "HEAD~1")
@@ -418,12 +411,25 @@ func TestSelftest(t *testing.T) {
 		}
 	})
 
-	// A provider's refusal fails the push at the code proof, its problem kept: a survivor still
-	// fails a push.
-	t.Run("a refusing provider blocks a push", func(t *testing.T) {
-		code, a, _ := invocation(t, "refuse", "ci", "run", from, to, "--json")
-		if code != 1 || a.OK || a.FailedAt.Step != expectedPush || len(a.FailedAt.Problems) == 0 || a.FailedAt.Problems[0].Rule != "mutation.survived" {
-			t.Errorf("a refusing provider did not block CI at the code proof: exit %d, %+v", code, a)
+	// A survivor alone passes the push's plan, a warning on the run's page (T-342).
+	t.Run("a survivor alone passes a push", func(t *testing.T) {
+		code, a, mutations := invocation(t, "survivor", "ci", "run", from, to, "--json")
+		if code != 0 || !a.OK {
+			t.Errorf("a survivor alone did not pass the push's plan: exit %d, %+v\n%s", code, a, logged)
+		}
+		if !slices.Equal(mutations, []string{expectedPush}) {
+			t.Errorf("the plan did not run the code proof:\n%s", strings.Join(mutations, "\n"))
+		}
+		if n := strings.Count(logged, "::warning::a mutant of ci.Run survived\n"); n != 1 {
+			t.Errorf("%d warnings, not one for the survivor:\n%s", n, logged)
+		}
+	})
+
+	// Any other rule fails the push at the code proof, its problem kept.
+	t.Run("a failing provider blocks a push", func(t *testing.T) {
+		code, a, _ := invocation(t, "flaky", "ci", "run", from, to, "--json")
+		if code != 1 || a.OK || a.FailedAt.Step != expectedPush || len(a.FailedAt.Problems) == 0 || a.FailedAt.Problems[0].Rule != "mutation.flaky" {
+			t.Errorf("a failing provider did not block CI at the code proof: exit %d, %+v\n%s", code, a, logged)
 		}
 	})
 
@@ -454,12 +460,12 @@ func TestSelftest(t *testing.T) {
 		}
 	})
 
-	t.Run("an uncovered line beside a survivor blocks the nightly", func(t *testing.T) {
+	t.Run("a stale exception beside a survivor blocks the nightly", func(t *testing.T) {
 		failOnly = "--since"
 		defer func() { failOnly = "" }()
-		code, a, _ := invocation(t, "uncovered", "ci", "run", "--nightly", "--json")
+		code, a, _ := invocation(t, "stale", "ci", "run", "--nightly", "--json")
 		if code != 1 || a.FailedAt.Step != expectedChanged || a.FailedAt.Code != 1 {
-			t.Errorf("an uncovered line beside a survivor did not block: exit %d, %+v\n%s", code, a, logged)
+			t.Errorf("a stale exception beside a survivor did not block: exit %d, %+v\n%s", code, a, logged)
 		}
 		if strings.Contains(logged, "::warning::") {
 			t.Errorf("the failing step annotated its survivor:\n%s", logged)
