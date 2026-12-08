@@ -64,5 +64,6 @@ file and leaves this list, which itos decision record writes.
 - [ADR-0061: The model reviewer reads every spec, and the diff only of a change with a high blast radius](0061-the-model-reviewer-reads-every-spec-and-the-diff-only-of-a-change-with-a-high-blast-radius.md)
 - [ADR-0062: A project delegates decision classes to an answering agent, whose answers are provisional until the person ratifies or overturns them](0062-a-project-delegates-decision-classes-to-an-answering-agent-whose-answers-are-provisional-until-the-person-ratifies-or-overturns-them.md)
 - [ADR-0063: No code written outside itos goes into its source](0063-no-code-written-outside-itos-goes-into-its-source.md)
+- [ADR-0064: Mutation is report-only: no surviving or uncovered mutant fails a push or the nightly](0064-mutation-is-report-only-no-surviving-or-uncovered-mutant-fails-a-push-or-the-nightly.md)
 
 <!-- itos:decisions:end -->

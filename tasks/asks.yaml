@@ -445,3 +445,4 @@ questions:
     item: "T-342"
     question: "Should a surviving or uncovered mutant fail an item, a pull request, a CI run or the nightly?"
     answer: "No (the person, 2026-11-30: \"let's switch it\"). Mutation testing is report-only everywhere: it keeps running and printing what it finds, but nothing fails on a surviving or uncovered mutant. In a 20-item sample of agent work, mutation repairs cost about 0.75M fresh tokens and each found a weak assertion but no product bug, and red-first evidence already shows each new test fails without its change. Reviewed after a few weeks of reports: if no survivor pointed at a real defect, mutation is dropped."
+    decision: 64
