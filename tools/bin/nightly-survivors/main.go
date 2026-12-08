@@ -1,5 +1,6 @@
-// Command nightly-survivors runs one of the nightly's mutation steps so that a survivor alone does
-// not fail the night (T-341, q-107). It goes after v9.
+// Command nightly-survivors runs one of CI's mutation commands, a nightly step or the push's code
+// proof, so that a survivor alone does not fail the run: mutation is report-only (T-341, q-107,
+// T-342). It goes after v9.
 //
 //	go run ./tools/bin/nightly-survivors -- <command> <argument>…
 //

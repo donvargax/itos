@@ -267,8 +267,9 @@ ci:
         cost: late,
       }
     # The push and nightly mutation commands (proof.code.check below, the nightly's mutation run),
-    # dispatched through ci run with a fake shell: their counts and paths, and that a failing
-    # provider blocks (T-131); and the nightly's changed-sites base read through a fake gh (T-161).
+    # dispatched through ci run with a fake shell: their counts and paths, that a survivor alone
+    # passes (T-342) and a failing provider blocks (T-131); and the nightly's changed-sites base
+    # read through a fake gh (T-161).
     - {
         run: "ITOS_SELFTEST=1 go test -count=1 -run '^TestSelftest$' ./tools/selftest/ci-mutation-budget",
         cost: late,
@@ -480,19 +481,19 @@ ci:
       # night's time, so a runner that shuts down during them costs only them, never the steps
       # that would have come after.
       # q-107: tools/bin/nightly-survivors, which both run through, goes after v9.
+      # Mutation is report-only (T-342): a survivor is a warning, and neither step asks for
+      # strict coverage.
       # Twenty mutation sites of the Go code judged freshly (q-41's nightly budget, q-52), drawn
-      # across cmd and internal with no cache. Not --fail-uncovered
-      # (q-54): with no range, strict coverage judges every function, and that backlog is the
-      # debt baseline's (p3-debt-role). The seed is the run's own, GitHub's run id (the time, run
+      # across cmd and internal with no cache. The seed is the run's own, GitHub's run id (the time, run
       # by hand), not HEAD's, so two nights on one commit draw differently; the report names it,
       # to reproduce a draw. Linux only, as the job is.
       - {
           run: 'go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --count 20 --seed "${GITHUB_RUN_ID:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" --json cmd internal',
           cost: late,
         }
-      # The mutation sites of the Go functions changed since the last green nightly, strictly
-      # covered on the lines changed (ADR-0049, q-57): a push judges one site of its range, so the
-      # rest of a slice's survivors are judged here, not one red push at a time. The base is the
+      # The mutation sites of the Go functions changed since the last green nightly (ADR-0049): a
+      # push judges one site of its range, so the rest of a slice's survivors are reported here.
+      # The base is the
       # head commit of nightly.yml's last run on main that concluded success, read with gh and the
       # job's token (tools/bin/nightly-base), or the floor when that is later: T-191's head, which
       # judged the last batch of the slices refactor, so the nights stop drawing from all it moved
@@ -502,12 +503,12 @@ ci:
       # green night moves the base, and never runs past the job's time. With no green nightly in
       # reach (none, gh failing, or its commit not in HEAD's history) it says so and judges from
       # the floor, never every function. The twenty above still draw from all of the code, no
-      # floor (the user, 2026-10-17). An uncovered changed line fails the night.
+      # floor (the user, 2026-10-17).
       # Linux only, as the job is (T-161). A Go file only another OS builds, such as a _windows.go
       # file, is left out by itos-cc itself ("not_built" in its report, itos-cc#18) and fails
       # nothing, so a change to one cannot keep every night red and the base from moving.
       - {
-          run: 'base=$(go run ./tools/bin/nightly-base -floor a9de53f62e7b6755a91f47d2780bdc2a827b94e4) && go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --since "$base" --count 60 --seed "${GITHUB_RUN_ID:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" --fail-uncovered=lines --json cmd internal',
+          run: 'base=$(go run ./tools/bin/nightly-base -floor a9de53f62e7b6755a91f47d2780bdc2a827b94e4) && go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --since "$base" --count 60 --seed "${GITHUB_RUN_ID:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" --json cmd internal',
           cost: late,
         }
   wait_on_status: [todo] # a named task nobody has started waits
@@ -584,14 +585,13 @@ proof:
   code:
     paths: ["{cmd,internal}/**/*.go"]
     # One mutation site of the range's changed Go functions judged freshly, with no cache (q-41's
-    # push budget, q-52), and strict coverage of the lines the range adds or changes (q-57,
-    # itos-cc's =lines): old uncovered code beside a change is not the range's, and a
-    # change that only deletes judges no coverage. A range with no site is not applicable and
-    # passes. Linux only, as CI's ci job is. --seed {base} draws the site by the range's start, not
+    # push budget, q-52). It is report-only (T-342): tools/bin/nightly-survivors turns survivors
+    # alone into a warning each and exit 0, any other failure still fails, and no strict coverage
+    # is asked for. A range with no site is not applicable and passes. Linux only, as CI's ci job is. --seed {base} draws the site by the range's start, not
     # HEAD (itos-cc's default seed), so the same site leads while the range stands: a repair push
     # re-judges what failed instead of drawing another, and the local run, seeded by origin/main,
     # draws what CI will. The gates' seeds are fixed, the nightly's fresh (q-54) (T-159).
-    check: "tools/bin/pinned itos-cc mutation run --count 1 --since {base} --seed {base} --fail-uncovered=lines --json cmd internal"
+    check: "go run ./tools/bin/nightly-survivors -- tools/bin/pinned itos-cc mutation run --count 1 --since {base} --seed {base} --json cmd internal"
 
 # Work reaches main through pull requests merged once their checks pass;
 # registry and ledger bookkeeping, and docs commits off features/, go
