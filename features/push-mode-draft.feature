@@ -1173,10 +1173,355 @@ Feature: Under push.mode pr with push.pr.draft, pull requests open as drafts and
   lets a run"; "the fake GitHub was asked for the run of the clone's HEAD once",
   which fails unless it gave exactly one look, of that commit.
 
+  Slice-227 (#305): a repository may choose a fixed review budget with
+  push.pr.review_deadline, a number of seconds, 0 by default. With 0 the
+  existing request, review_stall and timeout rules stay unchanged. A positive
+  value opts --ready into best-effort review: ask push.pr.reviewers for the
+  ready head, using the same requests and per-head markers as itos review
+  request, even when a reviewer has never written a review-state comment.
+  Asking belongs after marking ready and discovering the head main sync made;
+  it does not wait for the ready head's CI to finish. A plain draft push asks
+  nothing. Each kind's requests are posted once per head, including Codex's
+  separate code and security requests. This mode never re-asks at review_stall.
+
+  The deadline counts from the head's requests, not from a --ready invocation,
+  the ready event or a branch's push time. GitHub's request comments keep the
+  time across calls and a lost process; until GitHub lists a just-posted request,
+  the posting call keeps its time. Each required request gets its full budget:
+  an already-posted request is not refreshed, and a missing request is posted
+  once and starts its own clock. Reviews still use review_by's existing verdict
+  rules. A verdict that arrives before its budget ends satisfies that wait at
+  once; a refusal still stops it. When the outstanding requests' budgets have
+  passed, a missing verdict, including a review still running, no longer stops
+  landing. The command says that push.pr.review_deadline passed without a
+  verdict, rather than claiming every review passed. This replaces the reviews'
+  ci.watch.timeout and review_stall stops in this mode alone; ready_wait still
+  bounds each call, and ci.watch.timeout still bounds CI. No loop restarts the
+  command. A repair or main sync makes a new head, with new requests and clocks.
+
+  Passing the deadline never bypasses CI or unresolved threads. --ready still
+  watches the judged head's run, refuses an open thread, pins its merge to that
+  head, and reads back whether it merged or enabled auto-merge. An arriving
+  review's findings therefore still need addressing, even after the deadline.
+  The implementing push updates the config schema, push help and package docs.
+  No new guard, reviewer kind, default-policy change or consumer script belongs
+  here. Existing legacy-mode scenarios keep their IDs and promises.
+
+  The recording gh keeps the request comments it takes. The new step "the
+  recording gh's listed review requests were posted <n> seconds ago" changes
+  only those comments' createdAt and updatedAt, keeping their bodies, heads,
+  authors and URLs. It advances their clock between separate processes without
+  a twenty-minute sleep. The other deadline cases use the existing timed
+  request steps, including requests left by a process that never returned an
+  answer. All scenarios fail before implementation because the config key is
+  unknown; after teaching config the key alone, their request, landing and
+  refusal assertions must still expose the missing behavior.
+  Two steps extend the existing ready-run fixture: "the recording gh's ready
+  run stays pending until a step finishes it" keeps its ready run in progress;
+  "the recording gh's ready run finishes successfully" lets that same run end
+  green. Neither changes the draft run or invents another head.
+
   Background:
     Given a repository whose ledger has the task "T-001"
     And a clone of it, where itos runs
     And the work registry has the item "slice-9" owned by "someone" with the status "doing"
+
+  @wip @ID-PUSHDRAFT-93 @slice-227
+  Scenario: Review deadlines are opt-in and use seconds like ready_wait and review_stall
+    When itos runs "config get push.pr.review_deadline"
+    Then itos exits with code 0
+    And its output says "0"
+    Given the config sets "push.pr" to the YAML "{draft: true, review_deadline: 1200}"
+    When itos checks the config
+    Then itos exits with code 0
+
+  # No review state exists. The ready operation must precede the requests,
+  # and the ready run is still going when they are posted. Separate --ready
+  # processes then read the same comments rather than posting again.
+  @wip @ID-PUSHDRAFT-94 @slice-227
+  Scenario: With a review deadline, ready asks all configured reviewers once before waiting for CI, and a restart keeps the requests and their clock
+    Given the config, committed and pushed to the remote's main, adds the YAML:
+      """
+      push:
+        mode: pr
+        pr:
+          draft: true
+          review_by: [chatgpt-codex-connector, "cursor[bot]"]
+          reviewers:
+            - { login: chatgpt-codex-connector, kind: codex }
+            - { login: "cursor[bot]", kind: bugbot }
+          review_deadline: 1200
+          ready_wait: 2
+      """
+    And ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And ci.watch.timeout is 10
+    And a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
+    And the recording gh lists each pr comment it takes
+    And the recording gh's pr comment prints "https://github.example/o/r/pull/7#issuecomment-" and the call's number
+    And the clone is on the new branch "slice-9"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And git pushes HEAD to the remote's new branch "slice-9"
+    And the recording gh has the draft pull request "https://github.example/o/r/pull/7" open for the branch "slice-9"
+    And the fake GitHub's run of the clone's HEAD is a draft's, going for its first 1 looks, then skipping every job, and the recording gh's "pr ready" starts the run "https://ci.example/runs/ready" of it, cancelled if the draft's was still going, else its jobs "ci" and "platform" succeeding
+    And the recording gh's ready run stays pending until a step finishes it
+    When itos runs "push"
+    Then itos exits with code 0
+    And the recording gh was never called as "pr comment"
+    When itos runs "push --ready --json"
+    Then itos exits with code 75
+    And its JSON's "outcome" is "ready-still-waiting"
+    And the recording gh's call with "pr ready" comes before its call with "--body=@codex review"
+    And the recording gh's "pr comment" calls are these lines, in order, @HEAD:slice-9@ the full SHA of the head of the remote's branch "slice-9":
+      """
+      pr comment slice-9 --repo owner/scratch --body=@codex review\n\n<!-- itos-review-request:v1 chatgpt-codex-connector @HEAD:slice-9@ -->
+      pr comment slice-9 --repo owner/scratch --body=@codex security review
+      pr comment slice-9 --repo owner/scratch --body=<!-- itos-review-request:v1 chatgpt-codex-connector @HEAD:slice-9@ -->
+      pr comment slice-9 --repo owner/scratch --body=@cursor review\n\n<!-- itos-review-request:v1 cursor[bot] @HEAD:slice-9@ -->
+      """
+    And the recording gh was never called as "pr merge"
+    Given the recording gh's ready run finishes successfully
+    When itos runs "push --ready --json"
+    Then itos exits with code 75
+    And its JSON's "outcome" is "ready-still-waiting"
+    And the recording gh was called as "pr comment" 4 times
+    And the recording gh was never called as "pr merge"
+    Given the recording gh's listed review requests were posted 1300 seconds ago
+    When itos runs "push --ready --json"
+    Then itos exits with code 0
+    And its JSON's "pull_request.auto_merge" is true
+    And the recording gh was called as "pr comment" 4 times
+    And the recording gh was called as "pr ready" 1 times
+    And its output says "push.pr.review_deadline"
+    And its output does not say "its checks and reviews had passed"
+    And the recording gh's "pr merge" call has the full SHA of the head of the remote's branch "slice-9"
+
+  # An earlier process left these requests and died. Old ready/push times
+  # and a shorter timeout/stall must neither restart the budget nor re-ask.
+  @wip @ID-PUSHDRAFT-95 @slice-227
+  Scenario Outline: At the deadline, a restart lands on green CI with an absent, unstarted or running review, without re-asking
+    Given the config, committed and pushed to the remote's main, adds the YAML:
+      """
+      push:
+        mode: pr
+        pr:
+          draft: true
+          review_by: [chatgpt-codex-connector]
+          reviewers: [{ login: chatgpt-codex-connector, kind: codex }]
+          review_deadline: 1200
+          review_stall: 1
+          ready_wait: 2
+      """
+    And ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And ci.watch.timeout is 10
+    And the watched run's jobs "ci" and "platform" succeed
+    And a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
+    And the clone is on the new branch "slice-9"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And git pushes HEAD to the remote's new branch "slice-9"
+    And the recording gh has the pull request "https://github.example/o/r/pull/7" open for the branch "slice-9"
+    And the recording gh answers that the pull request was marked ready 2000 seconds ago and its head pushed 1800 seconds ago
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-1"
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex security review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-3"
+    And <review>
+    When itos runs "push --ready --json"
+    Then itos exits with code 0
+    And its JSON's "pull_request.auto_merge" is true
+    And its output says "push.pr.review_deadline"
+    And the recording gh was never called as "pr comment"
+    And the recording gh's "pr merge" call has "--match-head-commit"
+    And the recording gh's "pr merge" call has the full SHA of the head of the remote's branch "slice-9"
+
+    Examples:
+      | review |
+      | the recording gh answers that the pull request has a comment by "ana" saying "No review has arrived." |
+      | the recording gh answers that the pull request has a comment by "chatgpt-codex-connector" holding Codex's review state, its code review null of no commit and its security review null of no commit |
+      | the recording gh answers that the pull request has a comment by "chatgpt-codex-connector" holding Codex's review state, its code review "running" and its security review "running", last edited 1400 seconds ago |
+
+  # The old head's expired requests cannot let a repaired or synced head land.
+  @wip @ID-PUSHDRAFT-96 @slice-227
+  Scenario Outline: A repair or main sync gets requests and a fresh deadline for the new head
+    Given the config, committed and pushed to the remote's main, adds the YAML:
+      """
+      push:
+        mode: pr
+        pr:
+          draft: true
+          review_by: [chatgpt-codex-connector]
+          reviewers: [{ login: chatgpt-codex-connector, kind: codex }]
+          review_deadline: 1200
+          ready_wait: 2
+      """
+    And ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And ci.watch.timeout is 10
+    And the watched run's jobs "ci" and "platform" succeed
+    And a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
+    And the recording gh lists each pr comment it takes
+    And the clone is on the new branch "slice-9"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And git pushes HEAD to the remote's new branch "slice-9"
+    And the recording gh has the pull request "https://github.example/o/r/pull/7" open for the branch "slice-9"
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-1"
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex security review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-3"
+    And <change>
+    When itos runs "push --ready --json"
+    Then itos exits with code 75
+    And its JSON's "outcome" is "ready-still-waiting"
+    And the recording gh's "pr comment" calls are these lines, in order, @HEAD:slice-9@ the full SHA of the head of the remote's branch "slice-9":
+      """
+      pr comment slice-9 --repo owner/scratch --body=@codex review\n\n<!-- itos-review-request:v1 chatgpt-codex-connector @HEAD:slice-9@ -->
+      pr comment slice-9 --repo owner/scratch --body=@codex security review
+      pr comment slice-9 --repo owner/scratch --body=<!-- itos-review-request:v1 chatgpt-codex-connector @HEAD:slice-9@ -->
+      """
+    And the recording gh was never called as "pr merge"
+
+    Examples:
+      | change |
+      | the clone has the commit "fix: repair the widget" touching "widget.md" |
+      | the remote has gained the commit "chore: tidy the docs" touching "docs.md" |
+
+  @wip @ID-PUSHDRAFT-97 @slice-227
+  Scenario: A review arriving before the deadline lets ready land without spending the rest of the budget
+    Given the config, committed and pushed to the remote's main, adds the YAML:
+      """
+      push:
+        mode: pr
+        pr:
+          draft: true
+          review_by: [chatgpt-codex-connector]
+          reviewers: [{ login: chatgpt-codex-connector, kind: codex }]
+          review_deadline: 1200
+          ready_wait: 2
+      """
+    And ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And ci.watch.timeout is 10
+    And the watched run's jobs "ci" and "platform" succeed
+    And a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
+    And the recording gh lists each pr comment it takes
+    And the clone is on the new branch "slice-9"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And git pushes HEAD to the remote's new branch "slice-9"
+    And the recording gh has the pull request "https://github.example/o/r/pull/7" open for the branch "slice-9"
+    When itos runs "push --ready --json"
+    Then itos exits with code 75
+    And its JSON's "outcome" is "ready-still-waiting"
+    And the recording gh was called as "pr comment" 3 times
+    Given the recording gh answers that the pull request has a comment by "chatgpt-codex-connector" holding Codex's review state, its code review "completed" of the clone's HEAD and its security review "completed" of the clone's HEAD
+    When itos runs "push --ready --json"
+    Then itos exits with code 0
+    And its JSON's "pull_request.auto_merge" is true
+    And the recording gh was called as "pr comment" 3 times
+
+  # There is no verdict at all. An implementation returning directly from
+  # its deadline branch would skip this thread check.
+  @wip @ID-PUSHDRAFT-98 @slice-227
+  Scenario: An expired review deadline does not waive an unresolved thread, including findings arriving after the deadline
+    Given the config, committed and pushed to the remote's main, adds the YAML:
+      """
+      push:
+        mode: pr
+        pr:
+          draft: true
+          review_by: [chatgpt-codex-connector]
+          reviewers: [{ login: chatgpt-codex-connector, kind: codex }]
+          review_deadline: 1200
+          ready_wait: 2
+      """
+    And ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And ci.watch.timeout is 10
+    And the watched run's jobs "ci" and "platform" succeed
+    And a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
+    And the clone is on the new branch "slice-9"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And git pushes HEAD to the remote's new branch "slice-9"
+    And the recording gh has the pull request "https://github.example/o/r/pull/7" open for the branch "slice-9"
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-1"
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex security review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-3"
+    And the recording gh answers that the pull request has an unresolved review thread on "widget.md" line 3, its first comment the lines "Rename this." and "It clashes with the gadget."
+    When itos runs "push --ready --json"
+    Then itos exits with code 1
+    And its JSON's "outcome" is "review-threads-unresolved"
+    And its output says "widget.md:3 Rename this."
+    And the recording gh was never called as "pr merge"
+    And the recording gh was never called as "pr comment"
+
+  @wip @ID-PUSHDRAFT-99 @slice-227
+  Scenario Outline: An expired review deadline still waits for pending CI, stops for failed CI, and lands only on green CI
+    Given the config, committed and pushed to the remote's main, adds the YAML:
+      """
+      push:
+        mode: pr
+        pr:
+          draft: true
+          review_by: [chatgpt-codex-connector]
+          reviewers: [{ login: chatgpt-codex-connector, kind: codex }]
+          review_deadline: 1200
+          ready_wait: 2
+      """
+    And ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And ci.watch.timeout is 10
+    And <run>
+    And a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
+    And the clone is on the new branch "slice-9"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And git pushes HEAD to the remote's new branch "slice-9"
+    And the recording gh has the pull request "https://github.example/o/r/pull/7" open for the branch "slice-9"
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-1"
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex security review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-3"
+    When itos runs "push --ready --json"
+    Then itos exits with code <code>
+    And its JSON's "outcome" is "<outcome>"
+    And its JSON's "pull_request.auto_merge" is <merge>
+    And the recording gh was called as "pr merge" <calls> times
+    And the recording gh was never called as "pr comment"
+
+    Examples:
+      | run | code | outcome | merge | calls |
+      | the watched run goes on at every look, its job "ci" still running | 75 | ready-still-waiting | false | 0 |
+      | the watched run's job "ci" fails at its step "test", whose log says "widget failed" | 1 | nothing-to-push | false | 0 |
+      | the watched run's jobs "ci" and "platform" succeed | 0 | nothing-to-push | true | 1 |
+
+  # A crash between requests leaves the code request posted. Only the missing
+  # security request is made, with its own full budget, even though the code
+  # request's budget and the old ready/push timeout have already passed.
+  @wip @ID-PUSHDRAFT-100 @slice-227
+  Scenario: A restart after a partial request posts only what is missing and gives that request its full deadline
+    Given the config, committed and pushed to the remote's main, adds the YAML:
+      """
+      push:
+        mode: pr
+        pr:
+          draft: true
+          review_by: [chatgpt-codex-connector]
+          reviewers: [{ login: chatgpt-codex-connector, kind: codex }]
+          review_deadline: 1200
+          review_stall: 1
+          ready_wait: 2
+      """
+    And ci.watch asks a fake GitHub, which reports the run "https://ci.example/runs/1"
+    And ci.watch.timeout is 10
+    And the watched run's jobs "ci" and "platform" succeed
+    And a recording gh on the PATH, which opens pull requests as "https://github.example/o/r/pull/1"
+    And the recording gh lists each pr comment it takes
+    And the clone is on the new branch "slice-9"
+    And the clone has the commit "feat: add the widget" touching "widget.md"
+    And git pushes HEAD to the remote's new branch "slice-9"
+    And the recording gh has the pull request "https://github.example/o/r/pull/7" open for the branch "slice-9"
+    And the recording gh answers that the pull request was marked ready 2000 seconds ago and its head pushed 1800 seconds ago
+    And the recording gh answers that the pull request has a comment by "ana" requesting "@codex review" of "chatgpt-codex-connector" at the clone's HEAD, posted 1300 seconds ago, at "https://github.example/o/r/pull/7#issuecomment-1"
+    When itos runs "push --ready --json"
+    Then itos exits with code 75
+    And its JSON's "outcome" is "ready-still-waiting"
+    And the recording gh's "pr comment" calls are these lines, in order, @HEAD:slice-9@ the full SHA of the head of the remote's branch "slice-9":
+      """
+      pr comment slice-9 --repo owner/scratch --body=@codex security review
+      pr comment slice-9 --repo owner/scratch --body=<!-- itos-review-request:v1 chatgpt-codex-connector @HEAD:slice-9@ -->
+      """
+    And the recording gh was never called as "pr merge"
+    Given the recording gh's listed review requests were posted 1300 seconds ago
+    When itos runs "push --ready --json"
+    Then itos exits with code 0
+    And its JSON's "pull_request.auto_merge" is true
+    And the recording gh was called as "pr comment" 2 times
 
   # The keys are push.pr's, read only under pr. Fails before the work at the
   # exit code: today config check refuses the unknown key push.pr, exit 2.
