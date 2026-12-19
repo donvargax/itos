@@ -403,13 +403,13 @@ func (h Handler) stagedChange(ctx context.Context, cfg *config.Loaded, text, bas
 		}
 	}
 	if merge != nil {
-		return judge.MovesChange(cfg, footers, merge.Files), nil
+		return judge.MovesChange(cfg, text, footers, merge.Files), nil
 	}
 	staged, err := h.stagedFiles(ctx, base)
 	if err != nil {
 		return tests.Change{}, err
 	}
-	return judge.MovesChange(cfg, footers, staged), nil
+	return judge.MovesChange(cfg, text, footers, staged), nil
 }
 
 // namedTask is a task the message names, with its work item's status as

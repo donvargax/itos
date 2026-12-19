@@ -173,7 +173,7 @@ func (v *verifier) commit(ctx context.Context, sha string) (Verified, error) {
 		if v.cfg.Stealth {
 			footers = reading.Note
 		}
-		judged := Judged{Type: message.Type(text), Files: files, After: sha, Merge: merge, Footers: footers}
+		judged := Judged{Message: text, Type: message.Type(text), Files: files, After: sha, Merge: merge, Footers: footers}
 		if merge {
 			judged.Parents = parents
 		}
@@ -189,10 +189,11 @@ func (v *verifier) commit(ctx context.Context, sha string) (Verified, error) {
 
 // Judged is a commit as its paths and moves are judged: its type, the paths
 // it changes (a merge's own), the commit ("index" for one being made), for a
-// merge its parents, the first first, and the footers it carries, its message's or under
+// merge its parents, the first first, its message, and the footers it carries, its message's or under
 // a stealth config its note's, whose named tests may bring a test live
 // (slice 134).
 type Judged struct {
+	Message string
 	Type    string
 	Files   []string
 	After   string
@@ -216,7 +217,7 @@ func (v *verifier) holds(c Judged) (bool, error) {
 	}
 	found = append(found, paths...)
 	var moved []out.Problem
-	change := MovesChange(v.cfg, c.Footers, c.Files)
+	change := MovesChange(v.cfg, c.Message, c.Footers, c.Files)
 	if c.Merge {
 		moved, err = v.moves.Merge(c.Type, c.Parents, c.After, c.Files, change)
 	} else {
@@ -253,10 +254,14 @@ func UntypedMerge(cfg *config.Loaded, c Judged) []out.Problem {
 }
 
 // MovesChange is a commit as the moves rule reads it beside its trees: the
-// IDs its footers (a message, or a note) name, by kind of named tests, and
-// the paths it changes.
-func MovesChange(cfg *config.Loaded, footers string, paths []string) tests.Change {
-	change := tests.Change{Named: map[string][]string{}, Paths: paths}
+// IDs its footers (a message, or a note) name, by kind of named tests, the
+// paths it changes, and its message's Retires: footers, free text and so the
+// message's under a stealth config too.
+func MovesChange(cfg *config.Loaded, msg, footers string, paths []string) tests.Change {
+	change := tests.Change{
+		Named: map[string][]string{}, Paths: paths,
+		Retires: message.Texts(msg, "Retires", cfg.CommentChar()),
+	}
 	for _, l := range message.Links(cfg, footers) {
 		if l.Tests != "" {
 			change.Named[l.Tests] = append(change.Named[l.Tests], l.ID)

@@ -183,7 +183,8 @@ It compares the two sets of scenarios, HEAD against the index in the
 commit-msg hook (HEAD's parent against it for an amend, judged as the commit
 it makes) and each commit of the pushed range against its parent in
 `itos verify`; `tools/bin/itos tests moves scenario` compares HEAD and the index
-by hand. A live scenario's name may change outside `feat` and `fix` only when
+by hand. A commit of another type may remove a live scenario it retires, one
+`Retires: <ID> <why>` line of its message for each, and loses no other. A live scenario's name may change outside `feat` and `fix` only when
 the check's `allowed_renames` lists its ID and new name. Comment lines (`#`) are
 dropped before the comparison: a scenario's reason is written as a comment
 above its tag line, in any commit, and never as a change to the scenario. So
