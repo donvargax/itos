@@ -18653,3 +18653,16 @@ items:
       of waiting out its budget.
     refs: [internal/slices/push]
     tags: [push, review]
+
+  - id: bug-171
+    title: A typed merge counts rows its second parent has as brought live (#323)
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: bug
+    why: >
+      The moves rule compares a merge's own feature files with its first parent only, so a
+      conflicted merge of two branches that each add live scenarios to one file cannot be committed.
+      A row live and unchanged in any parent is inherited.
+    refs: [features/commit-msg.feature, internal/tests/moves.go]
