@@ -97,7 +97,7 @@ func (h Handler) commitMsg(ctx context.Context, file string, o Out) (Answer, err
 
 // stagedMerge is the commit being made when it is a merge, as verify will
 // judge it once made (bug 30): its own changes (VCS.StagedOwnPaths) and its
-// first parent; nil when it is not a merge. Its parents are HEAD and the
+// parents; nil when it is not a merge. Its parents are HEAD and the
 // commits a merge in progress brings (MERGE_HEAD), with which git refuses an
 // amend, or for an amend HEAD's own.
 func (h Handler) stagedMerge(ctx context.Context) (*judge.Judged, error) {
@@ -122,7 +122,7 @@ func (h Handler) stagedMerge(ctx context.Context) (*judge.Judged, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &judge.Judged{Files: own, After: "index", Parent: parents[0], Merge: true}, nil
+	return &judge.Judged{Files: own, After: "index", Parents: parents, Merge: true}, nil
 }
 
 // handedFooters are the footers a commit being made under a stealth config
@@ -376,7 +376,7 @@ func (h Handler) stagedRule(ctx context.Context, cfg *config.Loaded, text, base 
 	}
 	var moved []out.Problem
 	if merge != nil {
-		moved, err = tests.NewMoves(cfg, o.Tests).Merge(typ, merge.Parent, "index", merge.Files, change)
+		moved, err = tests.NewMoves(cfg, o.Tests).Merge(typ, merge.Parents, "index", merge.Files, change)
 	} else {
 		moved, err = tests.NewMoves(cfg, o.Tests).Between(typ, before, "index", change)
 	}

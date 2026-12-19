@@ -621,7 +621,7 @@ Feature: The commit-msg hook
   #
   # Fails before the work at the first exit code: the hook refuses ID-A-00 as
   # changed and ID-A-02 as brought live.
-  @wip @bug-171 @ID-CMSG-32
+  @bug-171 @ID-CMSG-32
   Scenario: A typed merge of two branches that each add a live scenario to one file is committed and verified
     Given the kind's range check is the built-in moves rule, except for "feat, fix"
     And the commit-msg hook is installed
@@ -633,7 +633,7 @@ Feature: The commit-msg hook
 
   # Fails before the work at the last step: the hook names ID-A-02
   # beside the two scenarios that are the merge's own.
-  @wip @bug-171 @ID-CMSG-33
+  @bug-171 @ID-CMSG-33
   Scenario: A typed merge is refused for the scenarios no parent has, naming those alone
     Given the kind's range check is the built-in moves rule, except for "feat, fix"
     And a merge of the branch "topic" is in progress, whose two sides each change and add a live scenario of "features/a.feature", with scenarios no side wrote

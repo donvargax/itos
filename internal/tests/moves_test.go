@@ -1,15 +1,18 @@
 package tests
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/donvargax/itos/v8/internal/git"
+	"github.com/donvargax/itos/v8/internal/store/tree/port"
 )
 
 var movesOptions = Options{Root: "features", ID: `ID-[A-Z]+-\d+`, TagPrefix: "@", WipTag: "@wip"}
@@ -198,18 +201,51 @@ tests:
     range_checks: [{ name: moves, builtin: moves, except_types: [feat] }]
 `)
 	moves := NewMoves(cfg, nil)
-	found, err := moves.Merge("test", first, "HEAD", nil, Change{})
+	found, err := moves.Merge("test", []string{first}, "HEAD", nil, Change{})
 	if err != nil || len(found) != 0 {
 		t.Fatalf("a merge with no own change judged by what its topic brings: %v, %v", found, err)
 	}
-	found, err = moves.Merge("test", first, "HEAD", []string{"features/b.feature"}, Change{})
+	found, err = moves.Merge("test", []string{first}, "HEAD", []string{"features/b.feature"}, Change{})
 	if err != nil || len(found) != 0 {
 		t.Fatalf("a merge whose own change is to a wip scenario: %v, %v", found, err)
 	}
-	found, err = moves.Merge("test", first, "HEAD", []string{"features/a.feature"}, Change{})
+	found, err = moves.Merge("test", []string{first}, "HEAD", []string{"features/a.feature"}, Change{})
 	if err != nil || len(found) != 1 || !strings.Contains(found[0].Message, "a test commit changes the live scenario ID-A-01") {
 		t.Fatalf("a merge whose own change is to a live scenario: %v, %v", found, err)
 	}
+
+	// Where nothing could be inherited, the incoming parent is not needed: not
+	// its feature files, nor a command adapter's list of it, which here fails.
+	second := git("rev-parse", "HEAD^2")
+	cfg = load(t, `version: 1
+commits: { types: [docs] }
+tests:
+  scenario:
+    root: features
+    id: "ID-[A-Z]+-\\d+"
+    tag_prefix: "@"
+    range_checks: [{ name: moves, builtin: moves }]
+  unit:
+    adapter: { command: 'f() { [ "$3" != `+second+` ] && echo "{\"protocol\":1,\"tests\":[],\"files\":[]}"; }; f', supports_at: true }
+    range_checks: [{ name: unit-moves, builtin: moves }]
+`)
+	read := &readTrees{Trees: cfg.Trees}
+	cfg.Trees = read
+	found, err = NewMoves(cfg, nil).Merge("docs", []string{first, second}, "HEAD", []string{"main.md"}, Change{})
+	if err != nil || len(found) != 0 || slices.Contains(read.trees, second) {
+		t.Fatalf("a docs-only merge: %v, %v, read %q", found, err, read.trees)
+	}
+}
+
+// readTrees records the trees whose files are read.
+type readTrees struct {
+	port.Trees
+	trees []string
+}
+
+func (r *readTrees) Texts(ctx context.Context, tree, folder string, keep func(string) bool) map[string]string {
+	r.trees = append(r.trees, tree)
+	return r.Trees.Texts(ctx, tree, folder, keep)
 }
 
 // A scenario going live (slice 134), a wip one made live or a new live one,
