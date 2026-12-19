@@ -601,3 +601,50 @@ Feature: The commit-msg hook
     And its output says "has no none"
     And its output says "unknown tasks: T-999"
     And its output does not say "unknown tasks: none"
+
+  # Bug 171 (#323, seen on 8.50.2). The moves rule read a merge's feature
+  # files before its own changes as its first parent has them, so in a
+  # conflicted file every scenario only the second parent had counted as
+  # brought live, and the merge could be committed in no form. A live scenario
+  # the merge has as some parent has it, live, is inherited. One no parent has
+  # so, new or changed from all of them, is still the merge's own.
+  #
+  # "a merge of the branch <branch> is in progress, whose two sides each
+  # change and add a live scenario of <path>, <resolution>" makes, as the merge
+  # in progress above is made, the commit "feat: write the scenarios" adding
+  # <path> with the scenario ID-A-00; on <branch> one changing ID-A-00's step
+  # and adding ID-A-02; on HEAD's branch one changing that step another way and
+  # adding ID-A-01; then git merge --no-ff --no-commit <branch>, which stops at
+  # the conflict, and stages the resolution: "each kept as one side wrote it"
+  # takes the topic's ID-A-00 and both added scenarios, "with scenarios no
+  # side wrote" gives ID-A-00 a third step and adds ID-A-03 beside the two.
+  #
+  # Fails before the work at the first exit code: the hook refuses ID-A-00 as
+  # changed and ID-A-02 as brought live.
+  @wip @bug-171 @ID-CMSG-32
+  Scenario: A typed merge of two branches that each add a live scenario to one file is committed and verified
+    Given the kind's range check is the built-in moves rule, except for "feat, fix"
+    And the commit-msg hook is installed
+    And a merge of the branch "topic" is in progress, whose two sides each change and add a live scenario of "features/a.feature", each kept as one side wrote it
+    When itos commits with the arguments "-m 'chore: merge topic' --task T-001"
+    Then itos exits with code 0
+    When itos verifies every commit up to HEAD
+    Then itos exits with code 0
+
+  # Fails before the work at the last step: the hook names ID-A-02
+  # beside the two scenarios that are the merge's own.
+  @wip @bug-171 @ID-CMSG-33
+  Scenario: A typed merge is refused for the scenarios no parent has, naming those alone
+    Given the kind's range check is the built-in moves rule, except for "feat, fix"
+    And a merge of the branch "topic" is in progress, whose two sides each change and add a live scenario of "features/a.feature", with scenarios no side wrote
+    When the commit-msg hook checks the message:
+      """
+      chore: merge topic
+
+      Task: T-001
+      """
+    Then itos exits with code 1
+    And its output says "changes the live scenario ID-A-00"
+    And its output says "ID-A-03"
+    And its output does not say "ID-A-01"
+    And its output does not say "ID-A-02"
