@@ -18680,11 +18680,7 @@ items:
     title: A commit that removes a behaviour can retire its live scenarios by name (#325)
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: bug
-    why: >
-      A chore or refactor that removes a behaviour is refused for losing its live scenarios, so only
-      a relabelled feat or fix gets through. A Retires: line per scenario, its ID and why, lets the
-      moves rule accept exactly those losses and refuse every other.
     refs: [features/moves.feature, internal/tests/moves.go]
