@@ -16,7 +16,9 @@
 # ref naming no release installs the newest, which is known only by asking the same checksums.txt.
 #
 # POSIX sh, curl, tar or unzip, and sha256sum or shasum: what a Linux, macOS or Windows (Git
-# Bash) runner carries. action.yml at the repository's top runs it for GitHub Actions.
+# Bash) runner carries. A Git Bash without unzip unpacks the zip with Windows' own tar.exe, a
+# bsdtar, by its full path, since the tar on its PATH is GNU's, which reads no zip. action.yml at
+# the repository's top runs it for GitHub Actions.
 set -eu
 
 die() {
@@ -109,7 +111,16 @@ got=${got#\\}
 
 mkdir -p "$tmp/out"
 case "$archive" in
-*.zip) unzip -o -q "$tmp/$archive" "$bin" -d "$tmp/out" || die "cannot unpack $bin from $archive" ;;
+*.zip)
+	if command -v unzip >/dev/null 2>&1; then
+		unzip -o -q "$tmp/$archive" "$bin" -d "$tmp/out" || die "cannot unpack $bin from $archive"
+	else
+		wintar=$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe
+		# Run in $tmp with relative names: tar.exe misreads a path outside its code page given as
+		# an argument, as a user folder's temporary path may be.
+		(cd "$tmp" && "$wintar" -xf "$archive" -C out "$bin") || die "cannot unpack $bin from $archive"
+	fi
+	;;
 *) tar -xzf "$tmp/$archive" -C "$tmp/out" "$bin" || die "cannot unpack $bin from $archive" ;;
 esac
 [ -f "$tmp/out/$bin" ] || die "$archive holds no $bin"

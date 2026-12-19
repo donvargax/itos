@@ -328,12 +328,12 @@ commits:
 tests:
   scenario: { root: features, id: "ID-[A-Z]+-\\d+" }
 `)
-	got := MovesChange(cfg, "test: x\n\nScenarios: @ID-A-01, @ID-A-02\n", []string{"a.go"})
+	got := MovesChange(cfg, "test: x\n", "test: x\n\nScenarios: @ID-A-01, @ID-A-02\n", []string{"a.go"})
 	want := tests.Change{Named: map[string][]string{"scenario": {"ID-A-01", "ID-A-02"}}, Paths: []string{"a.go"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
-	if got := MovesChange(cfg, "test: x\n", nil); len(got.Named) != 0 || got.Named == nil {
+	if got := MovesChange(cfg, "test: x\n", "test: x\n", nil); len(got.Named) != 0 || got.Named == nil {
 		t.Errorf("no footers: %+v", got)
 	}
 }

@@ -128,7 +128,9 @@
 // (files by path, as git lists them; an ID written twice keeps its first
 // place and its last block), since the problems are printed in that order.
 // A live scenario turned wip, moved or not, is refused as one changed is
-// (bug 108); a wip one may be added, changed or removed.
+// (bug 108); a wip one may be added, changed or removed. A lost one passes
+// only when a Retires: line of the message names it with why (bug 172,
+// retired in moves.go; judge.MovesChange reads the lines).
 // With ignored_tags, only this reader canonicalizes scenario tag lines and
 // drops the exact tokens listed (moves_tags.go). ID and WIP tags keep their
 // meaning. Listings, fingerprints and smoke selection still read the tags.

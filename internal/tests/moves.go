@@ -41,6 +41,13 @@ package tests
 // except_types may reword it, while the feature's name, its tags and its
 // Background stay compared.
 //
+// A live scenario is lost outside except_types only when the commit retires
+// it (bug 172): a `Retires: <ID> <why>` line of its message, one scenario a
+// line, the why being its replacement IDs or why the behaviour is gone. It
+// allows that loss and no other change; an ID with no why retires nothing.
+// The key is fixed, no configured footer, and read from the message under a
+// stealth config too. A command kind's tests are not retired by it.
+//
 // One judgement, Moves.Between, and its callers: the commit-msg hook judges
 // HEAD against the index, or for an amend HEAD's parent against it, verify
 // each commit of its range against its parent (Commit), and `itos tests
@@ -191,13 +198,15 @@ func (s *FeatureSet) hasLive(file string) bool {
 // code; Known, whether the commit's message was read (itos tests moves reads
 // none); Named, the IDs the kind's footer names; Touched, the paths of the
 // check's code the commit changes; Footer, how a message names the kind's
-// tests ("Scenarios:").
+// tests ("Scenarios:"). Retired is beside them, for a lost scenario: the IDs
+// the commit's Retires: lines name, each with its why, "" when none is given.
 type Live struct {
 	Code    bool
 	Known   bool
 	Named   map[string]bool
 	Touched []string
 	Footer  string
+	Retired map[string]string
 }
 
 // Problem is the problem of the test id going live, what naming it ("the
@@ -257,7 +266,7 @@ func inherited(id string, now Scenario, sets []*FeatureSet) bool {
 
 // MoveProblems is what breaks the rule between two sets, each problem a
 // phrase for "a <type> commit …": the later set's scenarios brought live or
-// changed, then the earlier set's lost, then the files whose header changed
+// changed, then the earlier set's lost and not retired (live.Retired), then the files whose header changed
 // while they held a live scenario. renames are the allowed renames, by ID and
 // new name; live judges a scenario going live. others are a merge's parents
 // past its first: a live scenario one of them has with the same block is
@@ -274,9 +283,18 @@ func MoveProblems(before, after *FeatureSet, renames map[string]string, live Liv
 		}
 	}
 	for _, id := range before.IDs {
-		if _, kept := after.Scenarios[id]; !kept && !before.Scenarios[id].Wip {
-			problems = append(problems, "loses the scenario "+id+" of "+before.Scenarios[id].File)
+		if _, kept := after.Scenarios[id]; kept || before.Scenarios[id].Wip {
+			continue
 		}
+		why, named := live.Retired[id]
+		if why != "" {
+			continue
+		}
+		p := "loses the scenario " + id + " of " + before.Scenarios[id].File
+		if named {
+			p += ", which " + retiresKey + ": names without saying why"
+		}
+		problems = append(problems, p)
 	}
 	for _, file := range after.Files {
 		was, ok := before.Headers[file]
@@ -395,10 +413,35 @@ func (m *Moves) judges(c config.RangeCheck, typ string) bool {
 // Change is what the moves rule reads of a commit beside its trees, to judge
 // a test going live (slice 134): the IDs its footers name, strip_prefix off,
 // by the kind of named tests each footer's source is, and the paths it
-// changes, a merge's own.
+// changes, a merge's own. Retires are the texts of its message's Retires:
+// footers, each an ID as tagged and then why.
 type Change struct {
-	Named map[string][]string
-	Paths []string
+	Named   map[string][]string
+	Paths   []string
+	Retires []string
+}
+
+// retiresKey is the footer that retires a live scenario.
+const retiresKey = "Retires"
+
+// retired are the scenarios a commit's Retires: texts name, by ID without the
+// kind's tag prefix, each with the why after it.
+func retired(texts []string, tagPrefix string) map[string]string {
+	var found map[string]string
+	for _, text := range texts {
+		words := strings.Fields(text)
+		if len(words) == 0 {
+			continue
+		}
+		id := strings.TrimPrefix(words[0], tagPrefix)
+		if found == nil {
+			found = map[string]string{}
+		}
+		if why := strings.Join(words[1:], " "); why != "" || found[id] == "" {
+			found[id] = why
+		}
+	}
+	return found
 }
 
 // live is how a check judges a test going live in a commit that makes the
@@ -471,6 +514,7 @@ func (m *Moves) judge(typ string, before []string, after string, own []string, c
 		if k, _ := KindOf(m.cfg, c.kind); k.Adapter.Command != "" {
 			problems, err = m.listedProblems(c, k, before[0], after, own, live)
 		} else {
+			live.Retired = retired(change.Retires, k.TagPrefix)
 			problems, err = m.featureProblems(c, before, after, own, live)
 		}
 		if err != nil {

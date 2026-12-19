@@ -412,6 +412,9 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^the scenario "([^"]*)" is staged wip$`, func(id string) error {
 		return w.stageScenarioEdit(id, addWip)
 	})
+	sc.Step(`^the scenario "([^"]*)" is staged removed$`, func(id string) error {
+		return w.stageScenarioEdit(id, removeScenario)
+	})
 	sc.Step(`^a new live scenario "([^"]*)" is staged in "([^"]*)"$`, w.stageNewLiveScenario)
 	sc.Step(`^a change to the steps of the scenario "([^"]*)" is staged$`, func(id string) error {
 		return w.stageScenarioEdit(id, changeSteps)
@@ -2142,6 +2145,13 @@ func dropWip(text, id string) string {
 // addWip writes @wip on the scenario's tag line, setting it aside.
 func addWip(text, id string) string {
 	return strings.Replace(text, "  "+id+"\n", "  "+id+" @wip\n", 1)
+}
+
+// removeScenario takes out the scenario's block, the last of its file, and
+// the blank line above it.
+func removeScenario(text, id string) string {
+	before, _, _ := strings.Cut(text, "\n  "+id+"\n")
+	return before
 }
 
 func changeSteps(text, id string) string {

@@ -105,7 +105,11 @@ match exactly, and ID, WIP, name and steps stay compared. A scenario
 going live (a new live one, or one losing its @wip) is reported: there is no
 message here, and it is the commit's footer that allows it, when the check
 sets code, the footer for the kind (Scenarios:) names it and the commit
-changes none of that code. Exit 1 with each problem.
+changes none of that code. A live scenario lost is reported for the same
+reason: a commit may retire it with a line in its message, one per scenario,
+"Retires: <ID> <why>" (its replacement IDs, or why the behaviour is gone),
+a long why going on in indented lines; a lost one it does not name, or names
+without a why, is still refused. Exit 1 with each problem.
 
 --json: {"schema":1,"kind","ok","problems":[{"rule","message"}]}`,
 	},
