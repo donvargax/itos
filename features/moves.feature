@@ -371,3 +371,72 @@ Feature: Live scenarios only move, by a rule itos ships
     When itos verifies the commits after the first
     Then itos exits with code 1
     And its output says "turns the live scenario ID-A-01 wip"
+
+  # Bug 172 (issue #325, a consumer report): a refactor that removed
+  # unreachable code could not remove the live scenarios that described it,
+  # since only an exempt type may lose one. A commit of any type may now
+  # retire a live scenario by naming it in a footer of its own, one line per
+  # scenario, `Retires: <ID> <why>`: the replacement IDs, or why the behaviour
+  # is gone. Exactly the losses named with a reason pass; every other loss is
+  # still refused by ID. A retirement is read from the commit's message, and
+  # needs no config. It allows a loss alone: a named scenario may not be
+  # changed or turned wip.
+  @ID-MOVES-29 @bug-172 @wip
+  Scenario: A chore commit may remove a live scenario that Retires: names with why
+    Given the scenario "@ID-A-01" is staged removed
+    When the commit-msg hook checks the message:
+      """
+      chore: remove the launcher nothing reaches
+
+      Task: T-001
+      Retires: @ID-A-01 no product path starts the launcher
+      """
+    Then itos exits with code 0
+
+  @ID-MOVES-30 @bug-172 @wip
+  Scenario: verify accepts a commit of the range that retires a scenario it names
+    Given the scenario "@ID-A-01" is staged removed
+    And the commit "refactor: drop the launcher\n\nTask: T-001\nRetires: @ID-A-01 no product path starts it\n" on top of it, its backslash escapes read as Go's
+    When itos verifies the commits after the first
+    Then itos exits with code 0
+
+  @ID-MOVES-31 @bug-172 @wip
+  Scenario: The commit-msg hook reports only the lost scenario that Retires: does not name
+    Given the committed feature file "b.feature" with the live scenario "@ID-A-02"
+    And the scenario "@ID-A-01" is staged removed
+    And the scenario "@ID-A-02" is staged removed
+    When the commit-msg hook checks the message:
+      """
+      chore: remove the launcher nothing reaches
+
+      Task: T-001
+      Retires: @ID-A-01 no product path starts the launcher
+      """
+    Then itos exits with code 1
+    And its output says "loses the scenario ID-A-02"
+    And its output does not say "loses the scenario ID-A-01"
+
+  @ID-MOVES-32 @bug-172 @wip
+  Scenario: verify reports only the lost scenario that Retires: does not name
+    Given the committed feature file "b.feature" with the live scenario "@ID-A-02"
+    And the scenario "@ID-A-01" is staged removed
+    And the scenario "@ID-A-02" is staged removed
+    And the commit "chore: drop the launcher\n\nTask: T-001\nRetires: @ID-A-01 no product path starts it\n" on top of it, its backslash escapes read as Go's
+    When itos verifies the commits after the first
+    Then itos exits with code 1
+    And its output says "loses the scenario ID-A-02"
+    And its output does not say "loses the scenario ID-A-01"
+
+  @ID-MOVES-33 @bug-172 @wip
+  Scenario: A scenario that Retires: names without saying why is not retired
+    Given the scenario "@ID-A-01" is staged removed
+    When the commit-msg hook checks the message:
+      """
+      chore: remove the launcher nothing reaches
+
+      Task: T-001
+      Retires: @ID-A-01
+      """
+    Then itos exits with code 1
+    And its output says "loses the scenario ID-A-01"
+    And its output says "without saying why"
