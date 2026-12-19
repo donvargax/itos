@@ -116,8 +116,9 @@ case "$archive" in
 		unzip -o -q "$tmp/$archive" "$bin" -d "$tmp/out" || die "cannot unpack $bin from $archive"
 	else
 		wintar=$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe
-		"$wintar" -xf "$(cygpath -w "$tmp/$archive")" -C "$(cygpath -w "$tmp/out")" "$bin" ||
-			die "cannot unpack $bin from $archive"
+		# Run in $tmp with relative names: tar.exe misreads a path outside its code page given as
+		# an argument, as a user folder's temporary path may be.
+		(cd "$tmp" && "$wintar" -xf "$archive" -C out "$bin") || die "cannot unpack $bin from $archive"
 	fi
 	;;
 *) tar -xzf "$tmp/$archive" -C "$tmp/out" "$bin" || die "cannot unpack $bin from $archive" ;;
