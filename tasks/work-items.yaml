@@ -18657,8 +18657,8 @@ items:
   - id: bug-171
     title: A typed merge counts rows its second parent has as brought live (#323)
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: bug
     why: >
@@ -18666,3 +18666,16 @@ items:
       conflicted merge of two branches that each add live scenarios to one file cannot be committed.
       A row live and unchanged in any parent is inherited.
     refs: [features/commit-msg.feature, internal/tests/moves.go]
+
+  - id: p1-moves-command-merge-parents
+    title: A command adapter's merge inherits a live test from any parent
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      bug-171 (#323) reads the other parents for feature files alone: a command kind still judges a
+      merge's own files against its first parent, so a test live on the incoming branch counts as
+      brought live. Listing the other parent must not fail a merge it judges today, nor cost a map
+      per test.
