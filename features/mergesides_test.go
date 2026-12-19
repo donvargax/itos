@@ -21,6 +21,7 @@ import (
 func initializeMergeSidesSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^a merge commit "([^"]*)" on top of it, whose two sides change (neighbouring lines|the same line) of "([^"]*)", (.+)$`, w.mergeOfSides)
 	sc.Step(`^a merge of the branch "([^"]*)" is in progress, whose two sides change (neighbouring lines|the same line) of "([^"]*)", (git's merge|git merge-tree's conflict tree) staged$`, w.mergeOfSidesInProgress)
+	sc.Step(`^a merge of the branch "([^"]*)" is in progress, whose two sides each change and add a live scenario of "([^"]*)", (.+)$`, w.mergeOfScenariosInProgress)
 	sc.Step(`^a merge commit "([^"]*)" on top of it, of a root commit with no history in common with it, with no change of its own$`, w.mergeOfUnrelatedRoot)
 	sc.Step(`^a merge commit "([^"]*)" on top of it, whose main line deletes "([^"]*)" and whose topic line changes it, keeping the topic's change$`, w.mergeOfDeleteAndChange)
 }
@@ -229,6 +230,77 @@ func (w *world) mergeOfSidesInProgress(branch, change, path, staged string) erro
 		return err
 	}
 	return w.git("read-tree", tree)
+}
+
+// A feature file of the scenarios named, each id and step.
+func scenariosText(scenarios ...[2]string) string {
+	text := "Feature: a\n"
+	for _, s := range scenarios {
+		text += fmt.Sprintf("\n  @%s\n  Scenario: %s runs\n    When %s\n", s[0], s[0], s[1])
+	}
+	return text
+}
+
+// The merge in progress of two sides that each change ID-A-00 and add a
+// scenario of their own to the path, its conflict resolved and staged.
+func (w *world) mergeOfScenariosInProgress(branch, path, resolution string) error {
+	if len(w.ledger) == 0 {
+		return errors.New("the repository's ledger has no task to name")
+	}
+	main01 := [2]string{"ID-A-01", "main adds"}
+	topic02 := [2]string{"ID-A-02", "the topic adds"}
+	var resolved string
+	switch resolution {
+	case "each kept as one side wrote it":
+		resolved = scenariosText([2]string{"ID-A-00", "the topic runs it"}, main01, topic02)
+	case "with scenarios no side wrote":
+		resolved = scenariosText([2]string{"ID-A-00", "both run it"}, main01, topic02,
+			[2]string{"ID-A-03", "the merge adds"})
+	default:
+		return fmt.Errorf("no merge resolved %q", resolution)
+	}
+	footer := "Task: " + w.ledger[0].id
+	out, err := w.gitOutput("symbolic-ref", "--short", "HEAD")
+	if err != nil {
+		return err
+	}
+	home := strings.TrimSpace(out)
+	commit := func(subject, text string) error {
+		if err := w.write(path, text); err != nil {
+			return err
+		}
+		if err := w.git("add", "--", path); err != nil {
+			return err
+		}
+		return w.git("commit", "-q", "--no-verify", "-m", subject, "-m", footer, "--", path)
+	}
+	if err := w.git("reset", "-q"); err != nil {
+		return err
+	}
+	if err := commit("feat: write the scenarios", scenariosText([2]string{"ID-A-00", "it runs"})); err != nil {
+		return err
+	}
+	if err := w.git("checkout", "-q", "-b", branch); err != nil {
+		return err
+	}
+	if err := commit("feat: add the topic's scenario",
+		scenariosText([2]string{"ID-A-00", "the topic runs it"}, topic02)); err != nil {
+		return err
+	}
+	if err := w.git("checkout", "-q", home); err != nil {
+		return err
+	}
+	if err := commit("feat: add main's scenario",
+		scenariosText([2]string{"ID-A-00", "main runs it"}, main01)); err != nil {
+		return err
+	}
+	if err := w.git("merge", "-q", "--no-ff", "--no-commit", branch); err == nil {
+		return errors.New("git merge of the two sides stopped at no conflict")
+	}
+	if err := w.write(path, resolved); err != nil {
+		return err
+	}
+	return w.git("add", "--", path)
 }
 
 // A root commit adding other.md and a README.md of its own, and a merge of

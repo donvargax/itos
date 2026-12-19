@@ -742,7 +742,7 @@ func TestStagedMerge(t *testing.T) {
 	}
 	p.VCS.History = append(p.VCS.History, vcsfake.Commit{Name: "merged", Parents: []string{"main", "topic"}, Message: "x\n", Tree: p.VCS.Index})
 	p.VCS.Named["HEAD"] = "merged"
-	if m, err := h.stagedMerge(t.Context()); m == nil || err != nil || m.Parent != "main" {
+	if m, err := h.stagedMerge(t.Context()); m == nil || err != nil || m.Parents[0] != "main" {
 		t.Errorf("an amend of a merge: %+v, %v", m, err)
 	}
 	p.VCS.Named = map[string]string{}

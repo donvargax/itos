@@ -175,7 +175,7 @@ func (v *verifier) commit(ctx context.Context, sha string) (Verified, error) {
 		}
 		judged := Judged{Type: message.Type(text), Files: files, After: sha, Merge: merge, Footers: footers}
 		if merge {
-			judged.Parent = parents[0]
+			judged.Parents = parents
 		}
 		if ok, err = v.holds(judged); err != nil {
 			return Verified{}, err
@@ -189,15 +189,16 @@ func (v *verifier) commit(ctx context.Context, sha string) (Verified, error) {
 
 // Judged is a commit as its paths and moves are judged: its type, the paths
 // it changes (a merge's own), the commit ("index" for one being made), for a
-// merge its first parent, and the footers it carries, its message's or under
+// merge its parents, the first first, and the footers it carries, its message's or under
 // a stealth config its note's, whose named tests may bring a test live
 // (slice 134).
 type Judged struct {
-	Type          string
-	Files         []string
-	After, Parent string
-	Merge         bool
-	Footers       string
+	Type    string
+	Files   []string
+	After   string
+	Parents []string
+	Merge   bool
+	Footers string
 }
 
 // holds is a commit's paths against its type's rules and its feature files
@@ -217,7 +218,7 @@ func (v *verifier) holds(c Judged) (bool, error) {
 	var moved []out.Problem
 	change := MovesChange(v.cfg, c.Footers, c.Files)
 	if c.Merge {
-		moved, err = v.moves.Merge(c.Type, c.Parent, c.After, c.Files, change)
+		moved, err = v.moves.Merge(c.Type, c.Parents, c.After, c.Files, change)
 	} else {
 		moved, err = v.moves.Commit(c.After, c.Type, change)
 	}

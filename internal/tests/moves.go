@@ -45,7 +45,8 @@ package tests
 // HEAD against the index, or for an amend HEAD's parent against it, verify
 // each commit of its range against its parent (Commit), and `itos tests
 // moves <kind>` HEAD against the index by hand (Index). A merge commit, in
-// the hook or in verify, is judged by its own changes alone (Merge).
+// the hook or in verify, is judged by its own changes alone (Merge), and a
+// live scenario it has as any of its parents has it is inherited (bug 171).
 
 import (
 	"context"
@@ -246,19 +247,29 @@ func movedProblem(id string, was *Scenario, now Scenario, renames map[string]str
 		": a moved scenario keeps its ID, name, tags and steps exactly"
 }
 
+// inherited is whether a set has the scenario live as now is.
+func inherited(id string, now Scenario, sets []*FeatureSet) bool {
+	return !now.Wip && slices.ContainsFunc(sets, func(s *FeatureSet) bool {
+		was, ok := s.Scenarios[id]
+		return ok && !was.Wip && was.Body == now.Body
+	})
+}
+
 // MoveProblems is what breaks the rule between two sets, each problem a
 // phrase for "a <type> commit …": the later set's scenarios brought live or
 // changed, then the earlier set's lost, then the files whose header changed
 // while they held a live scenario. renames are the allowed renames, by ID and
-// new name; live judges a scenario going live.
-func MoveProblems(before, after *FeatureSet, renames map[string]string, live Live) []string {
+// new name; live judges a scenario going live. others are a merge's parents
+// past its first: a live scenario one of them has with the same block is
+// inherited, not judged.
+func MoveProblems(before, after *FeatureSet, renames map[string]string, live Live, others ...*FeatureSet) []string {
 	var problems []string
 	for _, id := range after.IDs {
 		var was *Scenario
 		if sc, ok := before.Scenarios[id]; ok {
 			was = &sc
 		}
-		if p := movedProblem(id, was, after.Scenarios[id], renames, live); p != "" {
+		if p := movedProblem(id, was, after.Scenarios[id], renames, live); p != "" && !inherited(id, after.Scenarios[id], others) {
 			problems = append(problems, p)
 		}
 	}
@@ -425,26 +436,28 @@ func (m *Moves) footer(kind string) string {
 // tree before to the tree after, each worded for "a <type> commit" under the
 // check's name; change is what it names and touches.
 func (m *Moves) Between(typ, before, after string, change Change) ([]out.Problem, error) {
-	return m.judge(typ, before, after, nil, change)
+	return m.judge(typ, []string{before}, after, nil, change)
 }
 
 // Merge is the moves rule for a merge commit, which is judged by its own
 // changes alone (bug 30): its feature files, after (a commit, or "index" for
 // the merge the hook judges), against the same files with its own paths as
 // its first parent has them. What its parents bring was judged in their own
-// commits, so a merge with no feature file among its own paths moves nothing.
-// A command kind's tests are judged by their files the same way.
-func (m *Moves) Merge(typ, parent, after string, own []string, change Change) ([]out.Problem, error) {
+// commits, so a merge with no feature file among its own paths moves nothing,
+// and in one of its own a live scenario any parent has as the merge does is
+// inherited (bug 171). parents are the merge's, the first first. A command
+// kind's tests are judged by their files, against the first parent alone.
+func (m *Moves) Merge(typ string, parents []string, after string, own []string, change Change) ([]out.Problem, error) {
 	if own == nil {
 		own = []string{}
 	}
-	return m.judge(typ, parent, after, own, change)
+	return m.judge(typ, parents, after, own, change)
 }
 
 // judge is Between, or with own not nil Merge, over every moves check that
 // judges the type: a Gherkin kind's feature sets, a command kind's listings
-// (moves_command.go).
-func (m *Moves) judge(typ, before, after string, own []string, change Change) ([]out.Problem, error) {
+// (moves_command.go). before is the commit's parent, or a merge's parents.
+func (m *Moves) judge(typ string, before []string, after string, own []string, change Change) ([]out.Problem, error) {
 	found := []out.Problem{}
 	for _, c := range m.checks() {
 		if !m.judges(c.check, typ) {
@@ -456,7 +469,7 @@ func (m *Moves) judge(typ, before, after string, own []string, change Change) ([
 		}
 		var problems []string
 		if k, _ := KindOf(m.cfg, c.kind); k.Adapter.Command != "" {
-			problems, err = m.listedProblems(c, k, before, after, own, live)
+			problems, err = m.listedProblems(c, k, before[0], after, own, live)
 		} else {
 			problems, err = m.featureProblems(c, before, after, own, live)
 		}
@@ -471,14 +484,15 @@ func (m *Moves) judge(typ, before, after string, own []string, change Change) ([
 }
 
 // featureProblems is a Gherkin kind's check from before to after, or for a
-// merge (own not nil) from after with its own paths as before has them.
-func (m *Moves) featureProblems(c movesCheck, before, after string, own []string, live Live) ([]string, error) {
+// merge (own not nil) from after with its own paths as its first parent,
+// before[0], has them.
+func (m *Moves) featureProblems(c movesCheck, before []string, after string, own []string, live Live) ([]string, error) {
 	var was *FeatureSet
 	var err error
 	if own != nil {
-		was, err = m.ownBefore(c.kind, before, after, own, c.check.IgnoredTags)
+		was, err = m.ownBefore(c.kind, before[0], after, own, c.check.IgnoredTags)
 	} else {
-		was, err = m.featureSet(c.kind, before, c.check.IgnoredTags)
+		was, err = m.featureSet(c.kind, before[0], c.check.IgnoredTags)
 	}
 	if err != nil {
 		return nil, err
@@ -487,7 +501,28 @@ func (m *Moves) featureProblems(c movesCheck, before, after string, own []string
 	if err != nil {
 		return nil, err
 	}
-	return MoveProblems(was, now, c.check.AllowedRenames, live), nil
+	// The other parents are read only where one could have a scenario the
+	// first parent's set refuses.
+	refused := slices.ContainsFunc(now.IDs, func(id string) bool {
+		var first *Scenario
+		if sc, ok := was.Scenarios[id]; ok {
+			first = &sc
+		}
+		sc := now.Scenarios[id]
+		return !sc.Wip && movedProblem(id, first, sc, c.check.AllowedRenames, live) != ""
+	})
+	var others []*FeatureSet
+	for _, parent := range before[1:] {
+		if !refused {
+			break
+		}
+		set, err := m.featureSet(c.kind, parent, c.check.IgnoredTags)
+		if err != nil {
+			return nil, err
+		}
+		others = append(others, set)
+	}
+	return MoveProblems(was, now, c.check.AllowedRenames, live, others...), nil
 }
 
 // Commit is verify's moves rule for one commit: the commit against its
