@@ -70,8 +70,8 @@ also runs:
 A change to the Claude Code plugin raises its own version (T-074). That version
 is the plugin's, not itos's.
 
-**Releases are cut by CI** (T-069). A green push carrying a feat, a fix or a
-breaking change releases itself: the version comes from the commits, it is
+**Releases are cut by CI** (T-069). A green push with a feat, fix, breaking
+change or `build` of `go.mod` or `go.sum` releases itself: the version comes from the commits, it is
 built with GoReleaser and attested, and its notes are generated. Nothing is done
 by hand, and a tag is never moved: a mistake is fixed forward. A break that
 slipped through is a missing check, briefed with the check and released as a

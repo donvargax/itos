@@ -1,13 +1,14 @@
 name: Release
 
 # The release, cut by CI (T-069): ci.yml calls this after its ci job passes on a push to main, and
-# it releases when the commits since the last vX.Y.Z tag carry a feat, a fix or a breaking change.
-# The tag is the version, computed from those commits (tools/bin/release-version): a breaking
-# change a major, a feat a minor, a fix a patch; with none, nothing is released and the job ends
+# it releases when the commits since the last vX.Y.Z tag carry a feat, a fix, a breaking change or
+# a build of go.mod or go.sum. The tag is the version, computed from those commits
+# (tools/bin/release-version): a breaking change a major, a feat a minor, a fix or a build commit
+# that changes the root go.mod or go.sum a patch; with none, nothing is released and the job ends
 # green. Its one gate of its own is that version against go.mod's module path (T-089): a major
 # the path does not end in (/vN from v2, nothing below) fails the version step, before any tag,
 # since Go's module proxy would refuse that tag; and a path ahead of the last release's major
-# (/v7 after v6.5.1) promises that major, so any feat, fix or breaking change cuts it (T-123),
+# (/v7 after v6.5.1) promises that major, so any releasable commit cuts it (T-123),
 # where a v6 version would be refused. While tools/bin/release-version/prerelease says rc
 # (T-118, T-119), the commits that would cut the next major cut a candidate of it, vN.0.0-rc.<n>
 # (release-version says prerelease=true), which is published as a pre-release and never as latest:

@@ -20,9 +20,13 @@
 //
 //   - a title and a line saying what the range holds, and why the version is
 //     what it is (a breaking change makes a major, a feat a minor, a fix a
-//     patch, as tools/bin/release-version computes it);
+//     patch, as is a build of go.mod or go.sum, as tools/bin/release-version
+//     computes it);
 //   - "What changed": every commit of the range, grouped by type, from
 //     git-cliff (tools/bin/release-notes/cliff.toml, run by tools/bin/pinned);
+//   - "Go and modules", only when go.mod changed since <from>: the Go
+//     toolchain, the go directive and each required module added, removed or
+//     moved to another version, old and new (issue 328);
 //   - "Upgrading", last, from which a consumer's session updates alone: every
 //     breaking change's BREAKING-CHANGE: footer (or its ! header); every
 //     Upgrading: footer quoted, as `itos commit footers Upgrading` lists them
@@ -63,10 +67,12 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -132,6 +138,11 @@ func run() int {
 	}
 	if !*asJSON {
 		if n.Changed, err = cliff(rng); err != nil {
+			return fail("%v", err)
+		}
+	}
+	if !*asJSON && n.From != "" {
+		if n.GoMod, err = goModChanges(n.From, *to); err != nil {
 			return fail("%v", err)
 		}
 	}
@@ -229,6 +240,7 @@ type notes struct {
 	Commits            []commit
 	Upgrading, Changes []footer
 	Config             []finding
+	GoMod              []string // go.mod's changes since From, one line each
 }
 
 // modulePath is the Go module a version is go-installed from: the repository's
@@ -499,11 +511,20 @@ const notesTemplate = `# itos {{.Version}}
 stable release; ` + "`itos pin {{.Version}}`" + ` pins this one. Its notes run from {{since}}, the last
 stable release, as {{.Candidate}}'s will.
 
-{{end}}Cut by CI from the {{plural (len .Commits) "commit" "commits"}} since {{since}}: {{plural (count "feat") "feat" "feats"}}, {{plural (count "fix") "fix" "fixes"}} and {{plural (count "breaking") "breaking change" "breaking changes"}}, where a breaking change makes a major release, a feat a minor one and a fix a patch.{{if .From}} Every change: https://github.com/{{.Repository}}/compare/{{.From}}...v{{.Version}}{{end}}
+{{end}}Cut by CI from the {{plural (len .Commits) "commit" "commits"}} since {{since}}: {{plural (count "feat") "feat" "feats"}}, {{plural (count "fix") "fix" "fixes"}} and {{plural (count "breaking") "breaking change" "breaking changes"}}, where a breaking change makes a major release, a feat a minor one and a fix, or a ` + "`build`" + ` of ` + "`go.mod`" + ` or ` + "`go.sum`" + `, a patch.{{if .From}} Every change: https://github.com/{{.Repository}}/compare/{{.From}}...v{{.Version}}{{end}}
 
 ## What changed
 
 {{.Changed}}
+{{- if .GoMod}}
+
+## Go and modules
+
+What ` + "`go.mod`" + ` changed since {{since}}:
+{{range .GoMod}}
+- {{.}}
+{{- end}}
+{{- end}}
 
 ## Upgrading
 
@@ -607,3 +628,80 @@ The archives are attested by the workflow that built them:
 ` + "`gh attestation verify <archive> -R {{.Repository}}`" + ` checks one, and
 ` + "`sha256sum --ignore-missing -c checksums.txt`" + ` checks the ones downloaded beside it.
 `
+
+// goMod is what go mod edit -json says of a go.mod.
+type goMod struct {
+	Go, Toolchain string
+	Require       []struct {
+		Path, Version string
+		Indirect      bool
+	}
+}
+
+// goModAt reads rev's go.mod, parsed by the go command.
+func goModAt(rev string) (goMod, error) {
+	var mod goMod
+	text, err := command("git", "show", rev+":go.mod")
+	if err != nil {
+		return mod, err
+	}
+	dir, err := os.MkdirTemp("", self)
+	if err != nil {
+		return mod, err
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "go.mod")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		return mod, err
+	}
+	// local: reading a file needs no other toolchain, though the go.mod go
+	// finds from here may ask for one.
+	cmd := exec.Command("go", "mod", "edit", "-json", path)
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
+	out, err := cmd.Output()
+	if err != nil {
+		return mod, fmt.Errorf("go mod edit -json, reading %s's go.mod: %v", rev, err)
+	}
+	return mod, json.Unmarshal(out, &mod)
+}
+
+// goModChanges is what go.mod changed between from and to, one line of
+// Markdown each: the toolchain, the go directive, then the modules by path.
+func goModChanges(from, to string) ([]string, error) {
+	before, err := goModAt(from)
+	if err != nil {
+		return nil, err
+	}
+	after, err := goModAt(to)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	change := func(name, old, new string) {
+		switch {
+		case old == new:
+		case old == "":
+			lines = append(lines, name+": added "+new)
+		case new == "":
+			lines = append(lines, name+": "+old+" → removed")
+		default:
+			lines = append(lines, name+": "+old+" → "+new)
+		}
+	}
+	change("Go toolchain", before.Toolchain, after.Toolchain)
+	change("`go` directive", before.Go, after.Go)
+	old, new, names := map[string]string{}, map[string]string{}, map[string]string{}
+	for i, mod := range []goMod{before, after} {
+		for _, r := range mod.Require {
+			[]map[string]string{old, new}[i][r.Path] = r.Version
+			names[r.Path] = "`" + r.Path + "`"
+			if r.Indirect {
+				names[r.Path] += " (indirect)"
+			}
+		}
+	}
+	for _, path := range slices.Sorted(maps.Keys(names)) {
+		change(names[path], old[path], new[path])
+	}
+	return lines, nil
+}

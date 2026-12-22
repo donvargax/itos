@@ -141,8 +141,9 @@ pull request's first commit; every commit of the item goes on it.
    job may outlive the handoff.
 
 No changelog to write and no release to cut: each commit's body is its
-changelog entry, and a green push carrying a `feat` or a `fix` publishes the
-next version, quoting its `Upgrading:` and `BREAKING-CHANGE:` footers.
+changelog entry, and a green push with a releasable commit (a `build` of
+`go.mod` or `go.sum` is one) publishes, quoting `Upgrading:` and
+`BREAKING-CHANGE:` footers.
 
 **Where knowledge goes.** A gap the work leaves is an idea in
 `tasks/work-items.yaml` (`itos work add`), never a line in a commit body or a
