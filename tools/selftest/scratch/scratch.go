@@ -538,6 +538,7 @@ var Ranges = []Range{
 	{"build-go-sum", "build(deps): new sums", "go.sum", true, false},
 	{"build-other", "build: the linter", "dprint.json", false, false},
 	{"build-nested", "build: a fixture's module", "testdata/go.mod", false, false},
+	{"build-spaced-name", "build: a copy", "tools/bin/example go.mod copy", false, false},
 	{"docs-only", "docs: say something", "README.md", false, false},
 	{"ci-go-mod", "ci: a new toolchain", "go.mod", false, false},
 	{"feat-only", "feat: a thing", "thing.txt", true, false},

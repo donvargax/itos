@@ -229,6 +229,10 @@ type bump struct {
 func bumpOf(list []release.Commit) bump {
 	var breaking, feats, fixes, builds int
 	for _, c := range list {
+		if !c.Releases() {
+			continue
+		}
+		// Releases decides; the rest only ranks the version it asks for.
 		switch {
 		case release.Breaking(c.Message):
 			breaking++
@@ -236,7 +240,7 @@ func bumpOf(list []release.Commit) bump {
 			feats++
 		case release.Type(c.Message) == "fix":
 			fixes++
-		case c.Releases(): // what is left that releases is a build
+		default: // a build of go.mod or go.sum
 			builds++
 		}
 	}
