@@ -18684,3 +18684,11 @@ items:
     depends_on: []
     kind: bug
     refs: [features/moves.feature, internal/tests/moves.go]
+
+  - id: T-343
+    title: Build itos with Go 1.27.5 to restore the Nightly hook self-test
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task

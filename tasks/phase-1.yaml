@@ -5276,3 +5276,13 @@
     blocks. The prose that says a survivor or an uncovered changed line fails (AGENTS.md's push
     proof, itos.yaml's comments, nightly-survivors' doc comment) and a decision record say the new
     contract. A ci commit for the gates, docs commits for the prose.
+
+- id: T-343
+  type: build
+  title: Build itos with Go 1.27.5 to restore the Nightly hook self-test
+  why: >
+    In Nightly run 51049063151 on main, the go.mod change in the go-hooks self-test failed because
+    govulncheck found five reachable standard library vulnerabilities in Go 1.27.3. The scan lists
+    fixes in Go 1.27.4 and 1.27.5. The workflow reads the toolchain from go.mod. See issue #282.
+  done_when:
+    - run: ITOS_SELFTEST=1 go test -count=1 -run '^TestSelftest$/^a_change_to_go.mod_tests_every_package$' ./tools/selftest/go-hooks
