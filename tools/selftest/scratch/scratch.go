@@ -526,6 +526,36 @@ func (rel *Release) Commit(dir, message string) {
 	rel.Git(dir, "commit", "-q", "--allow-empty", "-m", message)
 }
 
+// Range is a one-commit range after a release, and whether a release is cut from it.
+type Range struct {
+	Branch, Message, File string
+	Releases, Breaking    bool
+}
+
+// Ranges are the commits a check held to the last release must, or need not, look at.
+var Ranges = []Range{
+	{"build-go-mod", "build: a new toolchain", "go.mod", true, false},
+	{"build-go-sum", "build(deps): new sums", "go.sum", true, false},
+	{"build-other", "build: the linter", "dprint.json", false, false},
+	{"build-nested", "build: a fixture's module", "testdata/go.mod", false, false},
+	{"build-spaced-name", "build: a copy", "tools/bin/example go.mod copy", false, false},
+	{"docs-only", "docs: say something", "README.md", false, false},
+	{"ci-go-mod", "ci: a new toolchain", "go.mod", false, false},
+	{"feat-only", "feat: a thing", "thing.txt", true, false},
+	{"fix-only", "fix: a bug", "thing.txt", true, false},
+	{"refactor-bang", "refactor!: a key goes", "thing.txt", true, true},
+	{"chore-footer", "chore: a key goes\n\nBody.\n\nBREAKING-CHANGE: rename the key", "thing.txt", true, true},
+}
+
+// Branch checks out r's branch in dir, its one commit made on from.
+func (rel *Release) Branch(dir, from string, r Range) {
+	rel.t.Helper()
+	rel.Git(dir, "checkout", "-q", "-b", r.Branch, from)
+	WriteFiles(rel.t, dir, map[string]string{r.File: r.Branch + "\n"})
+	rel.Git(dir, "add", "--", r.File)
+	rel.Commit(dir, r.Message)
+}
+
 // Untagged is a repository with one feat and no release tag.
 func (rel *Release) Untagged() string {
 	rel.t.Helper()

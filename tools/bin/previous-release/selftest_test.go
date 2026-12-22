@@ -32,7 +32,7 @@
 //   - it fails with a feat naming both;
 //   - a breaking change excuses only what its Changes: names (T-106);
 //   - a Changes: entry that names nothing of the release is a warning, not a failure;
-//   - -range-from checks nothing when the range has no feat or fix; no release tag passes,
+//   - -range-from checks nothing when the range releases nothing; no release tag passes,
 //     saying so; a shallow clone and a tag that cannot be checked out stop it with exit 2, never
 //     a pass.
 //
@@ -487,21 +487,19 @@ func TestSelftest(t *testing.T) {
 		}
 	})
 
-	// -range-from: a range with no feat or fix checks nothing; one with a feat checks.
-	t.Run("range-from checks nothing for a range of a docs commit", func(t *testing.T) {
-		on("docs")
-		r := run(repo, "-range-from", released, "-bin", bin["broken"])
-		if r.Code != 0 || !strings.Contains(r.Output(), "no feat or fix") {
-			t.Errorf("a range of a docs commit should check nothing, exited %d:\n%s", r.Code, r.Output())
-		}
-	})
-	t.Run("range-from checks a range with a feat", func(t *testing.T) {
-		on("main")
-		r := run(repo, "-range-from", released, "-bin", bin["broken"])
-		if r.Code != 1 || !strings.Contains(r.Output(), scenario) {
-			t.Errorf("a range with a feat should check, and refuse the broken scenario, exited %d:\n%s", r.Code, r.Output())
-		}
-	})
+	// -range-from: a range that releases nothing checks nothing; one that releases checks.
+	for _, c := range scratch.Ranges {
+		t.Run("range-from on "+c.Branch, func(t *testing.T) {
+			rel.Branch(repo, released, c)
+			r := run(repo, "-range-from", released, "-bin", bin["broken"])
+			switch {
+			case c.Releases && (r.Code != 1 || !strings.Contains(r.Output(), scenario)):
+				t.Errorf("a range that releases should check, and refuse the broken scenario, exited %d:\n%s", r.Code, r.Output())
+			case !c.Releases && (r.Code != 0 || !strings.Contains(r.Output(), "nothing releasable")):
+				t.Errorf("a range that releases nothing should check nothing, exited %d:\n%s", r.Code, r.Output())
+			}
+		})
+	}
 
 	t.Run("no release tag passes, saying so", func(t *testing.T) {
 		r := run(rel.Untagged(), "-bin", bin["broken"])

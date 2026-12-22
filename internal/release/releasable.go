@@ -1,14 +1,12 @@
 package release
 
-// What the next release would carry (slice 70, itos status): the newest
-// release is the highest tag vX.Y.Z, three numbers and nothing else, as the
-// release cut counts from it (bug 20), and a releasable commit is one the release
-// cut counts (T-069): a feat, a fix, or a commit of any type marked as
-// breaking. tools/bin/release-version imports Type, Breaking and Newest
-// from here (T-088, bug 20), so status and the release cut read a commit and
-// pick the last release from one copy; tools/bin/release-notes,
-// schema-contract and previous-release pick the release they judge against
-// with Newest too (T-090).
+// What the next release would carry: the newest release is the highest tag
+// vX.Y.Z, three numbers and nothing else, as the release cut counts from it
+// (bug 20). The cut counts a commit by Commit.Releases (commits.go), which
+// schema-contract and previous-release check a range by too; itos status reads
+// messages alone, by Releasable, so it leaves out a build of go.mod or go.sum.
+// release-notes, schema-contract and previous-release pick the release they
+// judge against with Newest too (T-090).
 
 import (
 	"regexp"
@@ -22,8 +20,8 @@ var (
 	releaseTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)
 )
 
-// Releasable says whether a commit's message makes a release: a feat or a
-// fix, or one of any type marked as breaking.
+// Releasable says whether a commit's message alone makes a release: a feat or
+// a fix, or one of any type marked as breaking.
 func Releasable(message string) bool {
 	if t := Type(message); t == "feat" || t == "fix" {
 		return true

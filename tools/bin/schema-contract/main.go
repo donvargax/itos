@@ -2,8 +2,8 @@
 // release accepts is accepted by this tree, unless a commit since that release
 // says the change is breaking.
 //
-// T-069 cuts a release for every feat or fix that lands green, its version read
-// from the commits alone, so an incompatible config change no commit marks as
+// T-069 cuts a release for every releasing commit that lands green, its version
+// read from the commits alone, so an incompatible config change no commit marks as
 // breaking would ship as a minor. This holds the config's JSON Schema that
 // tools/bin/config-schema generates from this tree to the itos.schema.json the
 // last release published, over the subset that generator writes (type, enum,
@@ -35,8 +35,9 @@
 //	                                   [-release-url <url>] [-repository <owner/name>]
 //	                                   [-release <tag>] [-json]
 //
-// -range-from <rev> checks nothing unless a commit in <rev>..HEAD is a feat or a
-// fix, which is how CI runs it over a push's range; an empty <rev> checks.
+// -range-from <rev> checks nothing unless a commit in <rev>..HEAD releases
+// (internal/release's Commit.Releases), which is how CI runs it over a push's
+// range; an empty <rev> checks.
 // -old and -new read the two schemas from files instead (the self-test's way,
 // selftest_test.go). -release <tag> holds the tree to that
 // release instead of the newest tag reachable from HEAD (the release job's,
@@ -63,6 +64,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -94,13 +96,13 @@ func main() {
 }
 
 func run() int {
-	rangeFrom := flag.String("range-from", "", "check nothing unless a commit in this revision..HEAD is a feat or a fix")
+	rangeFrom := flag.String("range-from", "", "check nothing unless a commit in this revision..HEAD releases")
 	oldFile := flag.String("old", "", "the last release's schema from this file, instead of its GitHub release")
 	newFile := flag.String("new", "", "this tree's schema from this file, instead of go run ./tools/bin/config-schema")
 	releaseURL := flag.String("release-url", "https://github.com/{repository}/releases/download", "where a release's assets are, under <tag>/")
 	repository := flag.String("repository", "", "owner/name on GitHub; default $GITHUB_REPOSITORY, else the remote origin's")
 	flag.BoolVar(&asJSON, "json", false, "print the findings as one JSON object on stdout")
-	release := flag.String("release", "", "the release's tag to hold the tree to, instead of the newest vX.Y.Z tag reachable from HEAD")
+	holdTo := flag.String("release", "", "the release's tag to hold the tree to, instead of the newest vX.Y.Z tag reachable from HEAD")
 	flag.Parse()
 	if flag.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "schema-contract: unexpected argument %q\n", flag.Arg(0))
@@ -112,12 +114,12 @@ func run() int {
 	}
 
 	if *rangeFrom != "" {
-		headers, err := git("log", "--format=%s", *rangeFrom+"..HEAD")
+		log, err := git(release.LogArgs(*rangeFrom + "..HEAD")...)
 		if err != nil {
 			return fail("cannot read the commits since %s: %v", *rangeFrom, err)
 		}
-		if !anyReleasable(headers) {
-			say("schema-contract: no feat or fix since %s: nothing to check\n", *rangeFrom)
+		if !slices.ContainsFunc(release.Commits(log), release.Commit.Releases) {
+			say("schema-contract: nothing releasable since %s: nothing to check\n", *rangeFrom)
 			return emit("", nil, 0)
 		}
 	}
@@ -128,8 +130,8 @@ func run() int {
 		return fail("this is a shallow clone, which may not have the last release's tag: fetch the whole history (actions/checkout's fetch-depth: 0)")
 	}
 	tag, err := lastRelease()
-	if *release != "" {
-		tag = *release
+	if *holdTo != "" {
+		tag = *holdTo
 	}
 	if err != nil {
 		return fail("%v", err)
@@ -264,19 +266,7 @@ func git(args ...string) (string, error) {
 	return string(out), nil
 }
 
-var (
-	releasable = regexp.MustCompile(`^(feat|fix)(\([^)]*\))?!?: `)
-	bang       = regexp.MustCompile(`^[a-zA-Z]+(\([^)]*\))?!: `)
-)
-
-func anyReleasable(headers string) bool {
-	for _, h := range strings.Split(headers, "\n") {
-		if releasable.MatchString(h) {
-			return true
-		}
-	}
-	return false
-}
+var bang = regexp.MustCompile(`^[a-zA-Z]+(\([^)]*\))?!: `)
 
 // lastRelease is the newest release tag reachable from HEAD, or "" for none,
 // picked by release.Newest, the release cut's rule (T-090).

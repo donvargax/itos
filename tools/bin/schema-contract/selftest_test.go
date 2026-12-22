@@ -10,7 +10,7 @@
 //     one whose header has a !;
 //   - each compatible change (a key added, a type widened, an enum value added) passes, and is
 //     printed;
-//   - -range-from checks nothing when the range has no feat or fix;
+//   - -range-from checks nothing when the range releases nothing;
 //   - the release's schema is downloaded from <release-url>/<tag>/ (here a local server), and a
 //     download that fails (a 404, a closed port) stops the check with exit 2, never a pass; no
 //     release tag passes, saying so; a shallow clone stops it.
@@ -213,22 +213,23 @@ func TestSelftest(t *testing.T) {
 		})
 	}
 
-	// -range-from: a range with no feat or fix checks nothing; one with a feat checks.
+	// -range-from: a range that releases nothing checks nothing; one that releases checks. A
+	// breaking marker excuses the removed key, which is then printed as marked.
 	removed := filepath.Join(tmp, "breaking-0.json")
-	t.Run("range-from checks nothing for a range of a docs commit", func(t *testing.T) {
-		on("docs")
-		r := check(repo, "-range-from", released, "-old", releaseFile, "-new", removed)
-		if r.Code != 0 || !strings.Contains(r.Output(), "no feat or fix") {
-			t.Errorf("a range of a docs commit should check nothing, exited %d:\n%s", r.Code, r.Output())
-		}
-	})
-	t.Run("range-from checks a range with a feat", func(t *testing.T) {
-		on("main")
-		r := check(repo, "-range-from", released, "-old", releaseFile, "-new", removed)
-		if r.Code != 1 || !strings.Contains(r.Output(), "hooks.bin: key removed") {
-			t.Errorf("a range with a feat should check, and refuse a key removed, exited %d:\n%s", r.Code, r.Output())
-		}
-	})
+	for _, c := range scratch.Ranges {
+		t.Run("range-from on "+c.Branch, func(t *testing.T) {
+			rel.Branch(repo, released, c)
+			r := check(repo, "-range-from", released, "-old", releaseFile, "-new", removed)
+			switch {
+			case c.Breaking && (r.Code != 0 || !strings.Contains(r.Output(), "hooks.bin: key removed")):
+				t.Errorf("a breaking range should check, and name the key removed as marked, exited %d:\n%s", r.Code, r.Output())
+			case c.Releases && !c.Breaking && (r.Code != 1 || !strings.Contains(r.Output(), "hooks.bin: key removed")):
+				t.Errorf("a range that releases should check, and refuse the key removed, exited %d:\n%s", r.Code, r.Output())
+			case !c.Releases && (r.Code != 0 || !strings.Contains(r.Output(), "nothing releasable")):
+				t.Errorf("a range that releases nothing should check nothing, exited %d:\n%s", r.Code, r.Output())
+			}
+		})
+	}
 
 	t.Run("a keyword the comparison does not read stops it", func(t *testing.T) {
 		on("main")

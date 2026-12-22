@@ -326,6 +326,7 @@ func TestBuildOfTheModuleFiles(t *testing.T) {
 		{"build(deps): new sums", "go.sum", "6.2.1", "patch"},
 		{"build: the linter", "dprint.json", "", "none"},
 		{"build: a fixture's module", "testdata/go.mod", "", "none"},
+		{"build: a copy", "tools/bin/example go.mod copy", "", "none"},
 		{"ci: a new toolchain", "go.mod", "", "none"},
 		{"chore: tidy", "go.sum", "", "none"},
 	} {
