@@ -18692,3 +18692,18 @@ items:
     status: done
     depends_on: []
     kind: task
+
+  - id: p1-nightly-idcounter-timeout
+    title: The ID counter's nightly property tests finish within Go's ten-minute package limit
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      The internal/idcounter package timed out at 600 seconds in Nightly runs 50483332772 and
+      51112498015, with RAPID_SEED=1396546818 and 1703483597 respectively. The test still running
+      had started only one or two seconds earlier. The same package passed in 459.649 seconds in run
+      51049063151. Keep the nightly's 1000 checks per property, real Git coverage and fresh seed.
+    refs: [internal/idcounter/property_concurrent_remote_test.go, tools/bin/nightly-properties]
+    tags: [ci, tests, v8]
