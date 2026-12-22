@@ -18727,8 +18727,8 @@ items:
   - id: slice-229
     title: List pending Go build updates in status under the release rule
     phase: 3
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: slice
     why: >
