@@ -18715,3 +18715,16 @@ items:
     status: doing
     depends_on: []
     kind: task
+
+  - id: p2-build-release-unjudged
+    title: Judge a build-only patch release against the last release
+    phase: 2
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      A build of go.mod or go.sum now releases a patch (T-344), but previous-release -range-from and
+      schema-contract -range-from still check nothing unless the range has a feat or a fix, so a
+      dependency update ships without the last release's scenarios, corpus or schema contract being
+      run.
