@@ -83,6 +83,32 @@ Feature: itos status, where the work stands
     And its output says "v1.2.0" before "feat: add the archive"
     And its output does not say "docs: describe the archive"
 
+  # T-344 made a build changing the root go.mod or go.sum count toward a
+  # patch. Status must list the same commits as the release job, even when
+  # the clone has yet to fetch them and no feat or fix landed.
+  @ID-STATUS-55 @slice-229 @bug-173 @wip
+  Scenario: A toolchain build alone is pending release
+    Given the watched run's jobs "ci" and "platform" succeed
+    And the remote's head is tagged "v1.2.0"
+    And the remote has gained the commit "build: update the toolchain" touching "go.mod"
+    When itos runs "status --as someone"
+    Then itos exits with code 0
+    And its output says "Unreleased since v1.2.0" before "build: update the toolchain"
+    And its output does not say "Nothing unreleased"
+
+  @ID-STATUS-56 @slice-229 @bug-173 @wip
+  Scenario: Status lists a build changing go.sum and leaves out unrelated builds
+    Given the watched run's jobs "ci" and "platform" succeed
+    And the remote's head is tagged "v1.2.0"
+    And the remote has gained the commit "build: update the linter" touching "dprint.json"
+    And the remote has gained the commit "build(deps): update checksums" touching "go.sum"
+    And the remote has gained the commit "build: update the fixture" touching "testdata/go.mod"
+    When itos runs "status --as someone"
+    Then itos exits with code 0
+    And its output says "Unreleased since v1.2.0" before "build(deps): update checksums"
+    And its output does not say "build: update the linter"
+    And its output does not say "build: update the fixture"
+
   @ID-STATUS-07 @slice-70
   Scenario: With no release yet, status says so and prints the rest
     Given the watched run's jobs "ci" and "platform" succeed
