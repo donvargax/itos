@@ -18720,7 +18720,7 @@ items:
     title: Judge a build-only patch release against the last release
     phase: 2
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
 
