@@ -142,8 +142,9 @@ says what itos is, and `docs/decisions/` holds the decisions behind it.
 **The newest release:** https://github.com/donvargax/itos/releases/latest.
 Its notes give everything below filled in for it: the install script with
 each platform's hash, the pin's two lines and the schema line. CI cuts a
-release whenever a `feat` or a `fix` lands on `main` with its checks green,
-its version computed from the commits since the last one. Each release holds:
+release whenever a `feat`, a `fix`, a breaking change or a `build` of `go.mod`
+or `go.sum` lands on `main` with its checks green, its version computed from
+the commits since the last one. Each release holds:
 
 - `itos-<version>-<os>-<arch>.tar.gz`, the Go binary, for linux and darwin on
   amd64 and arm64, and `itos-<version>-windows-amd64.zip`; each holds the

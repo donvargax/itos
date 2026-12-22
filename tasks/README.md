@@ -64,6 +64,11 @@ gate is a `ci` commit, not a `test` one.
 | `revert`       | task (the one whose work it undoes)                     | none                                                                                                                                                                                                                                                                                   | the task's checks                                                                              |
 | `docs`         | task (optional for typo-level edits)                    | only `*.md`, `docs/**`, `tasks/**`, and feature files when every change is `@wip`                                                                                                                                                                                                      | none                                                                                           |
 
+A `build` commit that changes the root `go.mod` or `go.sum` releases a patch,
+since they pick the Go toolchain and the modules of the binary users install;
+no other commit driven by a task releases anything unless it is marked
+breaking.
+
 The scope rules keep the commit type honest. A `refactor` that edits a feature
 file is rejected, because changing behavior needs `feat` or `fix`. Outside
 `feat` and `fix`, a feature file may only gain or change `@wip` scenarios:
