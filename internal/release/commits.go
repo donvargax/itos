@@ -41,7 +41,9 @@ func Commits(log string) []Commit {
 		if !ok {
 			continue
 		}
-		out = append(out, Commit{Message: strings.TrimSpace(message), Files: strings.Fields(files)})
+		// A path a line, spaces and all; git quotes one holding a newline.
+		names := strings.FieldsFunc(files, func(r rune) bool { return r == '\n' })
+		out = append(out, Commit{Message: strings.TrimSpace(message), Files: names})
 	}
 	return out
 }
