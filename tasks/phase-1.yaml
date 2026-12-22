@@ -5284,3 +5284,13 @@
     In Nightly run 51049063151 on main, the go.mod change in the go-hooks self-test failed because
     govulncheck found five reachable standard library vulnerabilities in Go 1.27.3. The scan lists
     fixes in Go 1.27.4 and 1.27.5. The workflow reads the toolchain from go.mod. See issue #282.
+
+- id: T-344
+  type: ci
+  title: Publish a patch for Go toolchain and dependency updates
+  why: >
+    A build commit changing go.mod or go.sum changes what users install. After #327 moved Go from
+    1.27.3 to 1.27.5, the release job still left users on v8.50.4. Count such commits toward a patch
+    and tell users what changed in the release notes (#328).
+  done_when:
+    - run: go test ./tools/bin/release-version ./tools/bin/release-notes

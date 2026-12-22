@@ -18707,3 +18707,11 @@ items:
       51049063151. Keep the nightly's 1000 checks per property, real Git coverage and fresh seed.
     refs: [internal/idcounter/property_concurrent_remote_test.go, tools/bin/nightly-properties]
     tags: [ci, tests, v8]
+
+  - id: T-344
+    title: Publish a patch for Go toolchain and dependency updates
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
