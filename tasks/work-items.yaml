@@ -18711,7 +18711,7 @@ items:
   - id: T-344
     title: Publish a patch for Go toolchain and dependency updates
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
