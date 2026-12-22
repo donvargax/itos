@@ -18728,12 +18728,6 @@ items:
     title: List pending Go build updates in status under the release rule
     phase: 3
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: slice
-    why: >
-      Was p3-status-build-unreleased.
-      release.Releasable counts feat, fix and breaking commits, while tools/bin/release-version also
-      counts a build of go.mod or go.sum (T-344): status here can say nothing is unreleased when CI
-      would cut a patch, and the comment in internal/release/releasable.go says the two read one
-      rule.
