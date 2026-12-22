@@ -29,7 +29,8 @@ ci.watch.github.nightly_workflow's newest run on the branch, and left out when
 that key is not set; the newest release, the highest tag
 v<semver> on the remote (a prerelease below its release), asked of it as the
 head is, or as last fetched, or no release yet; the commits since it the next
-release would carry, the feat, fix and breaking ones, by header, oldest first,
+release would carry, the feat, fix and breaking ones and the builds changing the
+root go.mod or go.sum, by header, oldest first,
 read from the commits as fetched here, with a line saying they may be behind
 when the head is not fetched; the version of itos the repository runs (its pin,
 else tools/bin/install-itos's version= line, as itos upgrade reads it) and the

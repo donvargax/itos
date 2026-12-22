@@ -24,6 +24,6 @@
 // anything, a feat, a fix, or a breaking change of any type (Breaking: a !
 // before the header's colon, or a BREAKING-CHANGE footer). Commit.Releases
 // adds a build of the root go.mod or go.sum, and is the rule release-version,
-// schema-contract and previous-release share, reading a range with LogArgs
-// and Commits; itos status asks Releasable alone.
+// schema-contract, previous-release and itos status share; the tools read a
+// range with LogArgs and Commits, status through its VCS.
 package release

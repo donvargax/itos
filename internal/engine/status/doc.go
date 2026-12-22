@@ -31,7 +31,8 @@
 // commit standing for it, and read from refs/tags/ as last fetched when the
 // head was or the tags do not come; release.Newest picks it, and the
 // unreleased commits are the log from the release to the head kept where
-// release.Releasable holds, read through In.Git; a head not fetched here
+// release.Commit.Releases holds, a build's files read for it, all through
+// In.Git, and none are listed when one cannot be read; a head not fetched here
 // lists to the remote branch as last fetched, with a line saying the list
 // may be behind. The last nightly (providers.NightlyProvider) is one look,
 // read even where the head is not.

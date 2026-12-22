@@ -525,9 +525,8 @@ func peeled(refs map[string]string, name func(string) (string, bool)) map[string
 // readRelease reads the newest release, the highest tag vX.Y.Z by the
 // release cut's rule (release.Newest, bug 20; a prerelease is never one),
 // asked of the remote when it answered for the head, else as last fetched,
-// and the commits since it the next release would carry: the feat, fix and
-// breaking ones (release.Releasable, as the release cut counts them) from
-// the release to the remote's head, read from the commits as fetched here,
+// and the commits since it the next release would carry: those the release
+// cut counts (release.Commit.Releases) from the release to the remote's head, read from the commits as fetched here,
 // through v. Where the head is not fetched here, they are listed to the
 // remote branch as last fetched, and a line says the list may be behind.
 func (st *Standing) readRelease(ctx context.Context, v vcsport.VCS, remote, branch string, head *Head) {
@@ -572,14 +571,22 @@ func (st *Standing) readRelease(ctx context.Context, v vcsport.VCS, remote, bran
 		st.releaseUnread(fmt.Sprintf("The commits since %s cannot be read.", tag))
 		return
 	}
-	st.Unreleased = []string{}
+	unreleased := []string{}
 	for _, e := range log {
-		message := strings.TrimSpace(e.Message)
-		if message != "" && release.Releasable(message) {
-			header, _, _ := strings.Cut(message, "\n")
-			st.Unreleased = append(st.Unreleased, header)
+		c := release.Commit{Message: strings.TrimSpace(e.Message)}
+		// Only a build's files bear on whether it releases.
+		if release.Type(c.Message) == "build" {
+			if c.Files, err = v.CommitPaths(ctx, e.SHA); err != nil {
+				st.releaseUnread(fmt.Sprintf("The commits since %s cannot be read.", tag))
+				return
+			}
+		}
+		if c.Releases() {
+			header, _, _ := strings.Cut(c.Message, "\n")
+			unreleased = append(unreleased, header)
 		}
 	}
+	st.Unreleased = unreleased
 	if len(st.Unreleased) == 0 {
 		st.released = append(st.released, fmt.Sprintf("Nothing unreleased since %s%s.", tag, asFetched))
 		return
