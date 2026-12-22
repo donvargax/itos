@@ -18719,8 +18719,8 @@ items:
   - id: T-345
     title: Judge a build-only patch release against the last release
     phase: 2
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
 
