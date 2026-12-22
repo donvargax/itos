@@ -3,9 +3,8 @@ package release
 // What the next release would carry: the newest release is the highest tag
 // vX.Y.Z, three numbers and nothing else, as the release cut counts from it
 // (bug 20). The cut counts a commit by Commit.Releases (commits.go), which
-// schema-contract and previous-release check a range by too; itos status reads
-// messages alone, by Releasable, so it leaves out a build of go.mod or go.sum.
-// release-notes, schema-contract and previous-release pick the release they
+// schema-contract and previous-release check a range by, and itos status
+// lists the unreleased commits by. release-notes, schema-contract and previous-release pick the release they
 // judge against with Newest too (T-090).
 
 import (

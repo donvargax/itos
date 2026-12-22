@@ -388,10 +388,18 @@ func TestOfDetachedReadsOriginsHead(t *testing.T) {
 }
 
 // failing is the fake VCS but where it is told to fail: listing the
-// remote's tags (all its refs), the tags as fetched, the log or the fetch.
+// remote's tags (all its refs), the tags as fetched, the log, a commit's
+// paths or the fetch.
 type failing struct {
 	*vcsfake.VCS
-	tags, refs, log, fetch bool
+	tags, refs, log, paths, fetch bool
+}
+
+func (f failing) CommitPaths(ctx context.Context, rev string) ([]string, error) {
+	if f.paths {
+		return nil, errors.New("no paths")
+	}
+	return f.VCS.CommitPaths(ctx, rev)
 }
 
 func (f failing) Fetch(ctx context.Context, remote, refspec string, talk vcsport.Talk) (string, error) {
@@ -487,6 +495,13 @@ func TestReadBranch(t *testing.T) {
 			[]string{"origin's tags cannot be read, so its newest release is as last fetched.", "Newest release: no release yet."}},
 		{"no log", func(v *vcsfake.VCS) vcsport.VCS { return failing{VCS: v, log: true} },
 			[]string{"origin/main: 3333333 chore: three", "CI is not read: ci.watch.provider is none."},
+			[]string{"Newest release: v1.0.0", "The commits since v1.0.0 cannot be read."}},
+		// A list short of a build that may release would read as whole.
+		{"a build's files unread", func(v *vcsfake.VCS) vcsport.VCS {
+			v.History[2].Message = "build: three\n"
+			return failing{VCS: v, paths: true}
+		},
+			[]string{"origin/main: 3333333 build: three", "CI is not read: ci.watch.provider is none."},
 			[]string{"Newest release: v1.0.0", "The commits since v1.0.0 cannot be read."}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
