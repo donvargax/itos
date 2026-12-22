@@ -304,3 +304,64 @@ func TestModulePathBehind(t *testing.T) {
 		t.Fatalf("exit %d, %v; want exit 1 refusing v6.2.1 for example.com/m/v6, nothing on stdout\n%s", code, got, stderr)
 	}
 }
+
+// change commits each file with new text under message.
+func (r repo) change(message string, files ...string) {
+	r.t.Helper()
+	for _, f := range files {
+		r.write(f, "module example.com/m/v6\n\ngo 1.25\n\n// "+message+"\n")
+		r.git("add", f)
+	}
+	r.commit(message)
+}
+
+// A build commit changing the root go.mod or go.sum changes what users build
+// and install: a patch (issue 328). No other build does, a go.mod below the
+// root included, nor another type changing either file.
+func TestBuildOfTheModuleFiles(t *testing.T) {
+	for _, c := range []struct {
+		message, file, next, bump string
+	}{
+		{"build: a new toolchain", "go.mod", "6.2.1", "patch"},
+		{"build(deps): new sums", "go.sum", "6.2.1", "patch"},
+		{"build: the linter", "dprint.json", "", "none"},
+		{"build: a fixture's module", "testdata/go.mod", "", "none"},
+		{"ci: a new toolchain", "go.mod", "", "none"},
+		{"chore: tidy", "go.sum", "", "none"},
+	} {
+		r := newRepoAt(t, "", "example.com/m/v6")
+		r.change(c.message, c.file)
+		r.wants(c.next, c.bump, "false")
+	}
+}
+
+// The build commit counts from a merged branch too, whatever the merge's
+// message, and a feat or a breaking change beside it still decides.
+func TestBuildPrecedence(t *testing.T) {
+	r := newRepoAt(t, "", "example.com/m/v6")
+	r.git("checkout", "-q", "-b", "side")
+	r.change("build: a new toolchain", "go.mod")
+	r.git("checkout", "-q", "main")
+	r.commit("docs: meanwhile")
+	r.git("merge", "-q", "--no-ff", "-m", "T-1: a new toolchain", "side")
+	r.wants("6.2.1", "patch", "false")
+	r.commit("feat: a thing")
+	r.wants("6.3.0", "minor", "false")
+
+	breaking := newRepo(t, "")
+	breaking.change("build: a new toolchain", "go.sum")
+	breaking.commit("fix!: a key goes")
+	breaking.wants("7.0.0", "major", "false")
+}
+
+// After a candidate, a build of the module files cuts the next one, and
+// another build nothing.
+func TestBuildCandidates(t *testing.T) {
+	r := newRepo(t, rcMode)
+	r.commit("feat!: a key goes")
+	r.git("tag", "v7.0.0-rc.1")
+	r.change("build: the linter", "dprint.json")
+	r.wants("", "none", "false")
+	r.change("build: new sums", "go.sum")
+	r.wants("7.0.0-rc.2", "major", "true")
+}

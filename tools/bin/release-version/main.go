@@ -10,9 +10,10 @@
 //     type, or a BREAKING-CHANGE: or BREAKING CHANGE: footer in its message's
 //     last paragraph) makes a major;
 //   - else a feat makes a minor;
-//   - else a fix makes a patch;
-//   - else nothing is released: no feat, no fix and no breaking change is
-//     nothing a consumer can feel.
+//   - else a fix makes a patch, and so does a build commit that changes the
+//     root go.mod or go.sum, since they pick the Go toolchain and the modules
+//     of the binary users install (issue 328);
+//   - else nothing is released: nothing a consumer can feel.
 //
 // A module path ahead of the version they make raises it to the path's major
 // (T-123, below).
@@ -31,8 +32,7 @@
 //
 // So a path ahead of the last release's major already promises that major
 // (T-123): when HEAD's go.mod ends in /vN and N is above the major the
-// commits would cut, any releasable commit, a feat, a fix or a breaking
-// change, cuts N.0.0 (its candidate with the marker on, below), with bump
+// commits would cut, any releasable commit (one of those above) cuts N.0.0 (its candidate with the marker on, below), with bump
 // major. Without that, a feat or a fix after the path moved to /v7 would
 // compute a v6 version the rule above refuses, and the release would fail
 // until a breaking change came along. A path below the last release's major is
@@ -45,7 +45,7 @@
 // candidate of it instead, <major>.0.0-rc.<n>: n is one more than the highest
 // rc tag of that version HEAD reaches (v7.0.0-rc.2 makes the next one rc.3), 1
 // with none. After an rc, the commits since it decide whether another is cut:
-// a feat, a fix or a breaking change since v7.0.0-rc.2 cuts rc.3, and with
+// a releasable commit since v7.0.0-rc.2 cuts rc.3, and with
 // none of them nothing is released, though the commits since the last release
 // still make the major. The last release stays the newest vX.Y.Z,
 // which an rc tag never is, so an rc's notes and upgrading.json run from the
@@ -171,7 +171,7 @@ func run(args []string, dir string, stdout, stderr io.Writer) int {
 					}
 					if since.kind == "none" {
 						fmt.Fprintf(stdout, "last=%s\nnext=\nbump=none\nrange=%s\nprerelease=false\n", tag, rng)
-						fmt.Fprintf(stderr, "%s: %d commit(s) since %s, %s, but %s says %s and none of the %d since %s is a feat, a fix or a breaking change: nothing to release\n",
+						fmt.Fprintf(stderr, "%s: %d commit(s) since %s, %s, but %s says %s and none of the %d since %s is a feat, a fix, a breaking change or a build of go.mod or go.sum: nothing to release\n",
 							self, b.commits, from, b.why, marker, mode, since.commits, rc)
 						return 0
 					}
@@ -189,7 +189,7 @@ func run(args []string, dir string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "last=%s\nnext=%s\nbump=%s\nrange=%s\nprerelease=%t\n", tag, next, b.kind, rng, pre)
 	if next == "" {
-		fmt.Fprintf(stderr, "%s: %d commit(s) since %s, none a feat, a fix or a breaking change: nothing to release\n", self, b.commits, from)
+		fmt.Fprintf(stderr, "%s: %d commit(s) since %s, none a feat, a fix, a breaking change or a build of go.mod or go.sum: nothing to release\n", self, b.commits, from)
 	} else {
 		fmt.Fprintf(stderr, "%s: %d commit(s) since %s, %s: %s\n", self, b.commits, from, b.why, next)
 	}
@@ -209,23 +209,36 @@ func gitIn(dir string, args ...string) (string, error) {
 	return string(out), nil
 }
 
-// bumpSince is what the commits of the range ask for.
+// bumpSince is what the commits of the range ask for. git lists no files for
+// a merge (--diff-merges=off), so a change is its own commit's.
 func bumpSince(git func(...string) (string, error), rng string) (bump, error) {
-	out, err := git("log", "--format=%H%x1f%B%x1e", rng)
+	out, err := git("log", "--format=%x1e%H%x1f%B%x1f", "--name-only", "--no-renames", "--diff-merges=off", rng)
 	if err != nil {
 		return bump{}, fmt.Errorf("cannot read the commits of %s: %v", rng, err)
 	}
-	return bumpOf(messages(out)), nil
+	return bumpOf(commits(out)), nil
 }
 
-// messages splits git log's records into each commit's message, trimmed.
-func messages(log string) []string {
-	var out []string
+// commit is one commit: its message, trimmed, and whether it changes the root
+// go.mod or go.sum.
+type commit struct {
+	message string
+	module  bool
+}
+
+// commits splits git log's records into each commit's message and files.
+func commits(log string) []commit {
+	var out []commit
 	for _, record := range strings.Split(log, "\x1e") {
-		_, message, ok := strings.Cut(strings.TrimLeft(record, "\n"), "\x1f")
-		if ok {
-			out = append(out, strings.TrimSpace(message))
+		fields := strings.Split(record, "\x1f")
+		if len(fields) != 3 {
+			continue
 		}
+		c := commit{message: strings.TrimSpace(fields[1])}
+		for _, file := range strings.Split(fields[2], "\n") {
+			c.module = c.module || file == "go.mod" || file == "go.sum"
+		}
+		out = append(out, c)
 	}
 	return out
 }
@@ -237,26 +250,28 @@ type bump struct {
 	commits   int
 }
 
-func bumpOf(messages []string) bump {
-	var breaking, feats, fixes int
-	for _, m := range messages {
+func bumpOf(list []commit) bump {
+	var breaking, feats, fixes, builds int
+	for _, c := range list {
 		switch {
-		case release.Breaking(m):
+		case release.Breaking(c.message):
 			breaking++
-		case release.Type(m) == "feat":
+		case release.Type(c.message) == "feat":
 			feats++
-		case release.Type(m) == "fix":
+		case release.Type(c.message) == "fix":
 			fixes++
+		case release.Type(c.message) == "build" && c.module:
+			builds++
 		}
 	}
-	b := bump{commits: len(messages), kind: "none"}
+	b := bump{commits: len(list), kind: "none"}
 	switch {
 	case breaking > 0:
 		b.kind, b.why = "major", fmt.Sprintf("%d breaking change(s)", breaking)
 	case feats > 0:
 		b.kind, b.why = "minor", fmt.Sprintf("%d feat(s), no breaking change", feats)
-	case fixes > 0:
-		b.kind, b.why = "patch", fmt.Sprintf("%d fix(es), no feat and no breaking change", fixes)
+	case fixes+builds > 0:
+		b.kind, b.why = "patch", fmt.Sprintf("%d fix(es) and %d build(s) of go.mod or go.sum, no feat and no breaking change", fixes, builds)
 	}
 	return b
 }

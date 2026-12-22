@@ -2,9 +2,25 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/donvargax/itos/v8/internal/git"
 )
+
+// TestMain drops the variables a git hook exports, and exports the real git
+// as ITOS_GIT, so the git the notes run reads the scratch repository (as
+// tools/bin/release-version's tests do).
+func TestMain(m *testing.M) {
+	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"} {
+		os.Unsetenv(name)
+	}
+	git.Export(runtime.GOOS)
+	os.Exit(m.Run())
+}
 
 // upgrading.json holds what the Upgrading section quotes, in its order, with
 // previous the range's start as X.Y.Z and every list empty rather than null.
@@ -82,5 +98,70 @@ func TestPrereleaseNotes(t *testing.T) {
 	}
 	if strings.Contains(text, "pre-release") {
 		t.Errorf("a release's notes say pre-release:\n%s", text)
+	}
+}
+
+// A release's notes name each Go and module version go.mod changed since the
+// last one, so a release with no feat and no fix still says what it brings.
+func TestGoModNotes(t *testing.T) {
+	t.Chdir(t.TempDir())
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command(git.Bin(runtime.GOOS), args...)
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@localhost",
+			"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@localhost", "GIT_CONFIG_GLOBAL=/dev/null",
+			"GIT_CONFIG_NOSYSTEM=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	release := func(tag, mod string) {
+		t.Helper()
+		if err := os.WriteFile("go.mod", []byte(mod), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run("add", "go.mod")
+		run("commit", "-q", "-m", "build: "+tag)
+		run("tag", tag)
+	}
+	run("init", "-q")
+	release("v1.0.0", "module m\n\ngo 1.27\n\ntoolchain go1.27.3\n\nrequire (\n\ta.example/kept v1.0.0\n\ta.example/gone v1.0.0\n\ta.example/up v1.0.0\n)\n")
+	release("v1.0.1", "module m\n\ngo 1.28\n\ntoolchain go1.27.5\n\nrequire (\n\ta.example/kept v1.0.0\n\ta.example/new v0.1.0 // indirect\n\ta.example/up v1.2.0\n)\n")
+
+	changes, err := goModChanges("v1.0.0", "v1.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := notes{Version: "1.0.1", From: "v1.0.0", GoMod: changes,
+		Commits: []commit{{SHA: "a1b2c3d4", Header: "build: v1.0.1", Type: "build"}}}
+	n.Hashes = map[string]string{}
+	text, err := n.render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"a fix, or a `build` of `go.mod` or `go.sum`, a patch",
+		"## Go and modules\n",
+		"- Go toolchain: go1.27.3 → go1.27.5\n",
+		"- `go` directive: 1.27 → 1.28\n",
+		"- `a.example/gone`: v1.0.0 → removed\n",
+		"- `a.example/new` (indirect): added v0.1.0\n",
+		"- `a.example/up`: v1.0.0 → v1.2.0\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the notes lack %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "a.example/kept") {
+		t.Errorf("the notes name an unchanged module:\n%s", text)
+	}
+
+	same, err := goModChanges("v1.0.1", "v1.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.GoMod = same
+	if text, err = n.render(); err != nil || strings.Contains(text, "## Go and modules") {
+		t.Errorf("with go.mod unchanged the notes still have the section (%v):\n%s", err, text)
 	}
 }
