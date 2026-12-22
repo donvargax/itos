@@ -69,7 +69,8 @@
 //	                 workflow publishes as a pre-release, never latest
 //
 // and on stderr one line saying why. A commit is read by internal/release
-// (Type and Breaking, T-088), the copy itos status reads it with, and the last
+// (Commit.Releases, shared with schema-contract and previous-release; Type and
+// Breaking, T-088, which itos status reads it with too), and the last
 // release is picked there too (Newest, bug 20); beside it, release-version
 // imports only the standard library. Its unit tests run it
 // over scratch histories.
@@ -209,38 +210,13 @@ func gitIn(dir string, args ...string) (string, error) {
 	return string(out), nil
 }
 
-// bumpSince is what the commits of the range ask for. git lists no files for
-// a merge (--diff-merges=off), so a change is its own commit's.
+// bumpSince is what the commits of the range ask for.
 func bumpSince(git func(...string) (string, error), rng string) (bump, error) {
-	out, err := git("log", "--format=%x1e%H%x1f%B%x1f", "--name-only", "--no-renames", "--diff-merges=off", rng)
+	out, err := git(release.LogArgs(rng)...)
 	if err != nil {
 		return bump{}, fmt.Errorf("cannot read the commits of %s: %v", rng, err)
 	}
-	return bumpOf(commits(out)), nil
-}
-
-// commit is one commit: its message, trimmed, and whether it changes the root
-// go.mod or go.sum.
-type commit struct {
-	message string
-	module  bool
-}
-
-// commits splits git log's records into each commit's message and files.
-func commits(log string) []commit {
-	var out []commit
-	for _, record := range strings.Split(log, "\x1e") {
-		fields := strings.Split(record, "\x1f")
-		if len(fields) != 3 {
-			continue
-		}
-		c := commit{message: strings.TrimSpace(fields[1])}
-		for _, file := range strings.Split(fields[2], "\n") {
-			c.module = c.module || file == "go.mod" || file == "go.sum"
-		}
-		out = append(out, c)
-	}
-	return out
+	return bumpOf(release.Commits(out)), nil
 }
 
 // bump is what the commits ask for: the kind, how many commits there were,
@@ -250,17 +226,17 @@ type bump struct {
 	commits   int
 }
 
-func bumpOf(list []commit) bump {
+func bumpOf(list []release.Commit) bump {
 	var breaking, feats, fixes, builds int
 	for _, c := range list {
 		switch {
-		case release.Breaking(c.message):
+		case release.Breaking(c.Message):
 			breaking++
-		case release.Type(c.message) == "feat":
+		case release.Type(c.Message) == "feat":
 			feats++
-		case release.Type(c.message) == "fix":
+		case release.Type(c.Message) == "fix":
 			fixes++
-		case release.Type(c.message) == "build" && c.module:
+		case c.Releases(): // what is left that releases is a build
 			builds++
 		}
 	}

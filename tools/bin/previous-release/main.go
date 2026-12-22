@@ -104,8 +104,9 @@
 //
 //	go run ./tools/bin/previous-release [-range-from <rev>] [-bin <itos>]
 //
-// -range-from <rev> checks nothing unless a commit in <rev>..HEAD is a feat or
-// a fix, which is how CI runs it over a push's range; an empty <rev> checks.
+// -range-from <rev> checks nothing unless a commit in <rev>..HEAD releases
+// (internal/release's Commit.Releases), which is how CI runs it over a push's
+// range; an empty <rev> checks.
 // -bin is the itos to judge instead of this tree's, built as above. Exit status: 0 passed,
 // 1 an old scenario or case fails and no commit says why, 2 the check could
 // not run.
@@ -123,6 +124,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -153,7 +155,7 @@ func main() {
 }
 
 func run() int {
-	rangeFrom := flag.String("range-from", "", "check nothing unless a commit in this revision..HEAD is a feat or a fix")
+	rangeFrom := flag.String("range-from", "", "check nothing unless a commit in this revision..HEAD releases")
 	bin := flag.String("bin", "", "the itos to run the last release's scenarios and corpus against; by default this tree's, stamped with the version its release would carry")
 	flag.Parse()
 	if flag.NArg() > 0 {
@@ -167,12 +169,12 @@ func run() int {
 	started := time.Now()
 
 	if *rangeFrom != "" {
-		headers, err := git("log", "--format=%s", *rangeFrom+"..HEAD")
+		log, err := git(release.LogArgs(*rangeFrom + "..HEAD")...)
 		if err != nil {
 			return fail("cannot read the commits since %s: %v", *rangeFrom, err)
 		}
-		if !anyReleasable(headers) {
-			fmt.Printf("%s: no feat or fix since %s: nothing to check\n", self, *rangeFrom)
+		if !slices.ContainsFunc(release.Commits(log), release.Commit.Releases) {
+			fmt.Printf("%s: nothing releasable since %s: nothing to check\n", self, *rangeFrom)
 			return 0
 		}
 	}
@@ -797,18 +799,8 @@ func git(args ...string) (string, error) {
 }
 
 var (
-	releasable = regexp.MustCompile(`^(feat|fix)(\([^)]*\))?!?: `)
 	headerType = regexp.MustCompile(`^([a-zA-Z]+)(\([^)]*\))?(!?): `)
 )
-
-func anyReleasable(headers string) bool {
-	for _, h := range strings.Split(headers, "\n") {
-		if releasable.MatchString(h) {
-			return true
-		}
-	}
-	return false
-}
 
 // lastRelease is the newest release tag reachable from HEAD, or "" for none,
 // picked by release.Newest, the release cut's rule (T-090).
