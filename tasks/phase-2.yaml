@@ -306,3 +306,14 @@
     is kept verbatim (ADR-0052 exempts most); ARCHITECTURE.md:134 says gate programs use the
     standard library alone (schema-contract imports internal/release); PHASES.md shows the Go port
     todo. Agents act on these files. Help text changes are a fix with its corpus case.
+
+- id: T-345
+  type: ci
+  title: Judge a build-only patch release against the last release
+  why: >
+    T-344 made a build changing the root go.mod or go.sum release a patch. The previous-release and
+    schema-contract tools skip it under -range-from. Both checks must use the same release rule as
+    release-version, including breaking commits of any type. A plain build of other files, docs or
+    ci still skips both checks. A build gets no extra exemption or required footer.
+  done_when:
+    - run: ITOS_SELFTEST=1 go test -count=1 -run '^TestSelftest$/^range-from' ./tools/bin/previous-release ./tools/bin/schema-contract
