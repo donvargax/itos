@@ -18712,7 +18712,7 @@ items:
     title: Publish a patch for Go toolchain and dependency updates
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
 
