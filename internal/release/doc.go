@@ -22,5 +22,8 @@
 // tools/bin/release-version/prerelease, says rc, T-118, counts from the last
 // stable release, as the final release does); Releasable is whether a commit's message releases
 // anything, a feat, a fix, or a breaking change of any type (Breaking: a !
-// before the header's colon, or a BREAKING-CHANGE footer).
+// before the header's colon, or a BREAKING-CHANGE footer). Commit.Releases
+// adds a build of the root go.mod or go.sum, and is the rule release-version,
+// schema-contract and previous-release share, reading a range with LogArgs
+// and Commits; itos status asks Releasable alone.
 package release

@@ -22,6 +22,25 @@ func TestReleasable(t *testing.T) {
 	}
 }
 
+func TestCommits(t *testing.T) {
+	log := "\x1ebuild: a toolchain\n\x1f\ngo.mod\n" +
+		"\x1ebuild(deps): sums\n\x1f\na.txt\ngo.sum\n" +
+		"\x1ebuild: a fixture\n\x1f\ntestdata/go.mod\n" +
+		"\x1eci: a toolchain\n\x1f\ngo.mod\n" +
+		"\x1eMerge branch 'side'\n\x1f\n" +
+		"\x1echore: tidy\n\nWhy.\n\nBREAKING-CHANGE: gone\n\x1f\n"
+	want := []bool{true, true, false, false, false, true}
+	got := Commits(log)
+	if len(got) != len(want) {
+		t.Fatalf("Commits read %d commits, want %d: %q", len(got), len(want), got)
+	}
+	for i, c := range got {
+		if c.Releases() != want[i] {
+			t.Errorf("%q of %q: Releases() = %v, want %v", c.Message, c.Files, c.Releases(), want[i])
+		}
+	}
+}
+
 func TestNewest(t *testing.T) {
 	cases := []struct {
 		tags []string
