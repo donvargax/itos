@@ -2,7 +2,7 @@ module github.com/donvargax/itos/v8
 
 go 1.27
 
-toolchain go1.27.3
+toolchain go1.27.5
 
 require (
 	github.com/cucumber/gherkin/go/v42 v42.0.0
