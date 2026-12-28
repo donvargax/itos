@@ -18765,3 +18765,19 @@ items:
       repository-specific tools or scripts.
     refs: [features/inprocess_test.go, features/cover_test.go, docs/plans/in-process-tier.md]
     tags: [tests, ci]
+
+  - id: p1-nightly-property-counts
+    title: Nightly shows how many checks each property completed
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      Rapid can stop early near the package deadline and still report success. Replaying seed
+      3300028905 with 1000 checks while investigating #332, the remote counter passed after 698
+      checks under a five-minute deadline. On a busy disk the model passed after 613 checks at the
+      normal ten-minute limit. The nightly log only shows the number requested, so a green run
+      cannot distinguish these from a complete run.
+    refs: [tools/bin/nightly-properties, internal/proptest/doc.go]
+    tags: [ci, tests]
