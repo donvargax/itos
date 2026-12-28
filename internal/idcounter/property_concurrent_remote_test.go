@@ -9,14 +9,23 @@ import (
 	"pgregory.net/rapid"
 )
 
+// checksPerRemote is how many checks share a remote and its clones.
+const checksPerRemote = 50
+
 // The counter claimed on the remote holds under claims at once from clones of
 // one repository, on real git: every claim answers what a sequential counter
 // would, whichever of them lost a race and retried. A claim that lost sixteen
 // is the only one allowed to fail, and it takes nothing.
 func TestPropertyConcurrentRemoteCounterIsLinearizable(t *testing.T) {
-	stores, remote := clonedStores(t, 3)
+	var stores []Store
+	var remote string
 	var series int
 	proptest.Check(t, func(rt *rapid.T) {
+		// Every check adds commits, objects and a counter file that later checks
+		// pay for: on one remote the nightly's 1000 outgrow go test's limit.
+		if series%checksPerRemote == 0 {
+			stores, remote = clonedStores(t, 3)
+		}
 		series++
 		category := "c" + strconv.Itoa(series)
 		workers := rapid.IntRange(2, len(stores)).Draw(rt, "clones")
