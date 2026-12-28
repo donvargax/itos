@@ -5292,3 +5292,14 @@
     A build commit changing go.mod or go.sum changes what users install. After #327 moved Go from
     1.27.3 to 1.27.5, the release job still left users on v8.50.4. Count such commits toward a patch
     and tell users what changed in the release notes (#328).
+
+- id: T-346
+  type: ci
+  title: The ID counter's nightly property tests finish within Go's ten-minute package limit
+  why: >
+    The internal/idcounter package timed out at 600 seconds in Nightly runs 50483332772 and
+    51112498015, with RAPID_SEED=1396546818 and 1703483597 respectively. The test still running had
+    started only one or two seconds earlier. The same package passed in 459.649 seconds in run
+    51049063151. Keep the nightly's 1000 checks per property, real Git coverage and fresh seed.
+  done_when:
+    - run: ITOS_SELFTEST=1 go test -count=1 -run '^TestSelftest$' ./tools/selftest/nightly-properties
