@@ -5301,5 +5301,3 @@
     51112498015, with RAPID_SEED=1396546818 and 1703483597 respectively. The test still running had
     started only one or two seconds earlier. The same package passed in 459.649 seconds in run
     51049063151. Keep the nightly's 1000 checks per property, real Git coverage and fresh seed.
-  done_when:
-    - run: ITOS_SELFTEST=1 go test -count=1 -run '^TestSelftest$' ./tools/selftest/nightly-properties

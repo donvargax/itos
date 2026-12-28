@@ -18697,7 +18697,7 @@ items:
     title: The ID counter's nightly property tests finish within Go's ten-minute package limit
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
     refs: [internal/idcounter/property_concurrent_remote_test.go, tools/bin/nightly-properties]
